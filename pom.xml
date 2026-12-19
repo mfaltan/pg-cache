@@ -18,17 +18,12 @@
         <module>pg-cache-resilience</module>
         <module>pg-cache-resilience-4j</module>
 
-        <!-- sb3 parent -->
-        <module>pg-cache-sb3-parent</module>
         <module>pg-cache-core</module>
         <module>pg-cache-core-autoconfigure</module>
         <module>pg-cache-core-starter</module>
         <module>pg-cache-resilience-autoconfigure</module>
         <module>pg-cache-resilience-starter</module>
         <module>pg-cache-all-starter</module>
-
-        <!-- sb4 parent -->
-        <!-- currently not required, sb3 parent is for now fully compatible with sb4-->
 
         <!-- examples -->
         <module>pg-cache-example-app</module>
@@ -43,6 +38,7 @@
         <maven.compiler.target>21</maven.compiler.target>
 
         <!-- Dependencies -->
+        <spring-boot.version>4.0.6</spring-boot.version>
         <resilience4j.version>2.4.0</resilience4j.version>
         <lombok.version>1.18.46</lombok.version>
         <guava.version>33.6.0-jre</guava.version>
@@ -75,9 +71,11 @@
 
             <!-- Parents -->
             <dependency>
-                <groupId>io.github.mfaltan</groupId>
-                <artifactId>pg-cache-sb3-parent</artifactId>
-                <version>${project.version}</version>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
             </dependency>
 
             <!-- Core -->
