@@ -29,6 +29,9 @@ public class DataSourceHolder {
     @Getter
     private DataSource adminDataSource;
 
+    /**
+     * Initializes the read, write, and administrative data sources from configuration.
+     */
     @PostConstruct
     public void init() {
         var rds = properties.getDataSource();

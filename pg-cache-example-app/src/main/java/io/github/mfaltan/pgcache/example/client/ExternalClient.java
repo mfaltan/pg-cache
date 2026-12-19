@@ -17,6 +17,13 @@ import static io.github.mfaltan.pgcache.common.Constants.MARKER;
 @Slf4j
 public class ExternalClient {
 
+    /**
+     * Generates UUID data for a cache entry keyed by age and name.
+     *
+     * @param age age key
+     * @param name name key
+     * @return generated UUIDs
+     */
     @Cacheable(cacheManager = "pgCacheManager", value = Constants.CACHE_1, key = "#p0 + '-' + #p1")
     public List<UUID> getData(int age, String name) {
         log.info(MARKER, "Getting new data for age [{}] and name [{}]", age, name);
@@ -27,6 +34,12 @@ public class ExternalClient {
                         .toList();
     }
 
+    /**
+     * Generates UUID data for a cache entry keyed by the request.
+     *
+     * @param cacheRequest cache key fields
+     * @return generated UUIDs
+     */
     @Cacheable(cacheManager = "pgCacheManager", value = Constants.CACHE_2)
     public List<UUID> getData(CacheRequest cacheRequest) {
         log.info(MARKER, "Getting new data for [{}]", cacheRequest);
@@ -38,6 +51,13 @@ public class ExternalClient {
                         .toList();
     }
 
+    /**
+     * Generates UUID data for a cache entry keyed by two age values.
+     *
+     * @param age first age key
+     * @param age2 second age key
+     * @return generated UUIDs
+     */
     @Cacheable(cacheManager = "simpleCacheManager", value = Constants.CACHE_3)
     public List<UUID> getData(int age, int age2) {
         log.info(MARKER, "Getting new data for [{}, {}]", age, age2);

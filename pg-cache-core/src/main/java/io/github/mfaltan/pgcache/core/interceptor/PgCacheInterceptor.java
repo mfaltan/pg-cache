@@ -12,6 +12,7 @@ import java.lang.reflect.Method;
 @Slf4j
 public class PgCacheInterceptor extends CacheInterceptor {
 
+    /** {@inheritDoc} */
     @Override
     @Nonnull
     protected CacheOperationContext getOperationContext(@Nonnull CacheOperation operation,
@@ -28,6 +29,13 @@ public class PgCacheInterceptor extends CacheInterceptor {
 
         private final PgCacheOperationContextInner inner;
 
+        /**
+         * Creates an operation context that includes return-type information for pg-cache keys.
+         *
+         * @param metadata cache operation metadata
+         * @param args method arguments, if present
+         * @param target target object
+         */
         public PgCacheOperationContext(CacheOperationMetadata metadata, @Nullable Object[] args, Object target) {
             super(metadata, args, target);
             var typeNeeded = this.getCaches()
@@ -41,11 +49,13 @@ public class PgCacheInterceptor extends CacheInterceptor {
                                                 .build();
         }
 
+        /** {@inheritDoc} */
         @Override
         protected @Nullable Object generateKey(@Nullable Object result) {
             return inner.generateKey(result);
         }
 
+        /** {@inheritDoc} */
         @Override
         protected @Nullable Object getGeneratedKey() {
             return inner.getGeneratedKey();

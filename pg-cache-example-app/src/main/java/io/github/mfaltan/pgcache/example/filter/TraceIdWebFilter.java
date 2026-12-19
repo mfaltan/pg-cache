@@ -18,6 +18,15 @@ public class TraceIdWebFilter extends OncePerRequestFilter {
     private static final String TRACE_ID = "traceId";
     private static final String HEADER = "X-Trace-Id";
 
+    /**
+     * Adds a generated trace ID to the response and request logging context.
+     *
+     * @param request current HTTP request
+     * @param response current HTTP response
+     * @param filterChain remaining filter chain
+     * @throws ServletException if a downstream filter or servlet fails
+     * @throws IOException if request processing fails
+     */
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
 

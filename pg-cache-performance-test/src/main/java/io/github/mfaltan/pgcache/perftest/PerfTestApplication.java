@@ -8,6 +8,11 @@ import org.springframework.cache.annotation.EnableCaching;
 @EnableCaching
 public class PerfTestApplication {
 
+    /**
+     * Starts the performance-test Spring Boot application.
+     *
+     * @param args command-line arguments
+     */
     public static void main(String[] args) {
         SpringApplication.run(PerfTestApplication.class, args);
     }

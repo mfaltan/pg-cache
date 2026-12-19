@@ -28,6 +28,15 @@ public class PgCacheStoreImpl implements PgCacheStore {
     private final CurrentDateTimeProvider timeProvider;
     private final String tableName;
 
+    /**
+     * Creates a store backed by separate read, write, and administrative data sources.
+     *
+     * @param readDataSource data source for cache reads
+     * @param writeDataSource data source for cache writes
+     * @param adminDataSource data source for schema and cache-wide operations
+     * @param timeProvider source of the current time
+     * @param tableName parent table name
+     */
     public PgCacheStoreImpl(DataSource readDataSource, DataSource writeDataSource, DataSource adminDataSource, CurrentDateTimeProvider timeProvider, String tableName) {
         this.readDataSource = readDataSource;
         this.writeDataSource = writeDataSource;
@@ -36,12 +45,17 @@ public class PgCacheStoreImpl implements PgCacheStore {
         this.tableName = tableName; //add suffix when there is DB breaking change
     }
 
-
+    /**
+     * Initializes the parent cache table and its expiration index.
+     *
+     * @throws SQLException if the database cannot initialize the cache schema
+     */
     @PostConstruct
     public void init() throws SQLException {
         initMainTable();
     }
 
+    /** {@inheritDoc} */
     @Override
     public void initCache(String name) {
         var partitionName = getPartitionName(name);
@@ -49,6 +63,7 @@ public class PgCacheStoreImpl implements PgCacheStore {
     }
 
 
+    /** {@inheritDoc} */
     @Override
     public void put(Long key, CacheEntry entry, int ttlSeconds, String name) {
         log.debug(Constants.MARKER, "Put value for key [{}] to cache [{}]", key, name);
@@ -79,6 +94,7 @@ public class PgCacheStoreImpl implements PgCacheStore {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public CacheEntry get(Long key, String name) {
         log.debug(Constants.MARKER, "Get key [{}] from cache [{}]", key, name);
@@ -114,6 +130,7 @@ public class PgCacheStoreImpl implements PgCacheStore {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public void evictExpired(int limit, String name) {
         log.debug(Constants.MARKER, "Evicting expired entries from cache [{}]", name);
@@ -145,6 +162,7 @@ public class PgCacheStoreImpl implements PgCacheStore {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public void remove(Long key, String name) {
         log.debug(Constants.MARKER, "Removing key [{}] from cache [{}]", key, name);
@@ -168,6 +186,7 @@ public class PgCacheStoreImpl implements PgCacheStore {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public void clear(String name) {
         var partitionName = getPartitionName(name);

@@ -26,6 +26,13 @@ public abstract class AbstractPgCacheFactory {
     private final PgCacheSerializerConfiguration serializerConfiguration;
     private final PgCacheProperties properties;
 
+    /**
+     * Creates a cache, using a no-op cache when the cache is disabled.
+     *
+     * @param name cache name
+     * @param cacheResilience resilience strategy for cache operations
+     * @return the cache instance
+     */
     public PgCache createCache(String name, CacheResilience cacheResilience) {
         boolean cacheDisabled = isCacheDisabled(name);
 
@@ -40,6 +47,18 @@ public abstract class AbstractPgCacheFactory {
         }
     }
 
+    /**
+     * Constructs the concrete cache implementation.
+     *
+     * @param name cache name
+     * @param store backing store
+     * @param cacheExecutorHolder executors used for asynchronous operations
+     * @param cacheResilience resilience strategy
+     * @param generalSerializer default serializer
+     * @param cacheSerializerPair configured custom serializers, if any
+     * @param properties cache configuration
+     * @return the concrete cache
+     */
     protected abstract PgCache createCache(String name,
                                            PgCacheStore store,
                                            CacheExecutorHolder cacheExecutorHolder,
@@ -48,6 +67,12 @@ public abstract class AbstractPgCacheFactory {
                                            PgCacheSerializerPair cacheSerializerPair,
                                            PgCacheProperties properties);
 
+    /**
+     * Checks whether the named cache is disabled in the configuration.
+     *
+     * @param name cache name
+     * @return {@code true} when the cache is disabled
+     */
     protected @Nonnull Boolean isCacheDisabled(@NonNull String name) {
         return properties.getCaches()
                          .entrySet()
@@ -58,6 +83,12 @@ public abstract class AbstractPgCacheFactory {
                          .orElse(false);
     }
 
+    /**
+     * Resolves the custom serializers configured for the named cache.
+     *
+     * @param name cache name
+     * @return the configured serializers, or {@code null} when custom serializers are disabled
+     */
     protected @Nullable PgCacheSerializerPair getSerializerConfiguration(String name) {
         if (!properties.isCustomSerializers()) {
             return null;

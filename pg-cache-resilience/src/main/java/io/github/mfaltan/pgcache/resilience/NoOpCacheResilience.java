@@ -7,6 +7,15 @@ import java.util.function.Supplier;
 
 @Slf4j
 public class NoOpCacheResilience implements CacheResilience{
+
+    /**
+     * Executes the primary supplier and returns {@code null} if it throws a runtime exception.
+     *
+     * @param primary operation to execute
+     * @param fallback ignored by this no-op resilience implementation
+     * @param <T> result type
+     * @return primary result, or {@code null} if the primary operation fails
+     */
     @Override
     public <T> T execute(Supplier<T> primary, Supplier<T> fallback) {
         try {
@@ -17,6 +26,12 @@ public class NoOpCacheResilience implements CacheResilience{
         }
     }
 
+    /**
+     * Executes the primary action and suppresses runtime exceptions.
+     *
+     * @param primary action to execute
+     * @param fallback ignored by this no-op resilience implementation
+     */
     @Override
     public void execute(Runnable primary, Runnable fallback) {
         try {

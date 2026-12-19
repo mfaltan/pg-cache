@@ -17,6 +17,12 @@ public class Cache1Controller {
 
     private final CacheService service;
 
+    /**
+     * Retrieves or generates cached data for the first example cache.
+     *
+     * @param request cache key fields
+     * @return matching cached data
+     */
     @PostMapping
     public CacheResponse get(@RequestBody @Valid CacheRequest request) {
         log.info(Constants.MARKER, "Cache1 get called with request [{}]", request);
@@ -24,6 +30,12 @@ public class Cache1Controller {
         return new CacheResponse(result);
     }
 
+    /**
+     * Evicts the entry identified by the supplied age and name.
+     *
+     * @param age age key
+     * @param name name key
+     */
     @DeleteMapping
     public void evict(@RequestParam("age") int age,
                       @RequestParam("name") String name) {

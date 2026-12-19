@@ -12,6 +12,12 @@ public class HikariDataSourceFactory {
 
     }
 
+    /**
+     * Creates a HikariCP data source from the supplied properties.
+     *
+     * @param props data source configuration
+     * @return configured data source
+     */
     public static DataSource create(DataSourceProperties props) {
 
         HikariConfig config = new HikariConfig();

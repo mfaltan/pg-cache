@@ -23,6 +23,9 @@ public class PgCacheExecutorHolder implements CacheExecutorHolder {
     private ThreadPoolTaskExecutor writeExecutor;
     private ThreadPoolTaskExecutor clearExecutor;
 
+    /**
+     * Initializes the asynchronous executors when asynchronous operation is enabled.
+     */
     @PostConstruct
     public void initialize() {
         if (asyncProperties.isEnabled()) {
@@ -33,6 +36,9 @@ public class PgCacheExecutorHolder implements CacheExecutorHolder {
         }
     }
 
+    /**
+     * Shuts down any executors created during initialization.
+     */
     @PreDestroy
     public void destroy() {
         if (writeExecutor != null) {
@@ -46,6 +52,7 @@ public class PgCacheExecutorHolder implements CacheExecutorHolder {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public Executor getWriteExecutor() {
         if (writeExecutor != null) {
@@ -57,6 +64,7 @@ public class PgCacheExecutorHolder implements CacheExecutorHolder {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public Executor getClearExecutor() {
         if (clearExecutor != null) {
@@ -78,14 +86,29 @@ public class PgCacheExecutorHolder implements CacheExecutorHolder {
         return ex;
     }
 
+    /**
+     * Applies the configured task decorator to the executor.
+     *
+     * @param ex executor to configure
+     */
     protected void setTaskDecorator(ThreadPoolTaskExecutor ex) {
         ex.setTaskDecorator(taskDecorator);
     }
 
+    /**
+     * Initializes the supplied executor.
+     *
+     * @param ex executor to initialize
+     */
     protected void initializeExecutor(ThreadPoolTaskExecutor ex) {
         ex.initialize();
     }
 
+    /**
+     * Shuts down the supplied executor.
+     *
+     * @param ex executor to shut down
+     */
     protected void shutdownExecutor(ThreadPoolTaskExecutor ex) {
         ex.shutdown();
     }

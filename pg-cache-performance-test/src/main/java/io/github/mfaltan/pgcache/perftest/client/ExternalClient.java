@@ -17,11 +17,23 @@ import static io.github.mfaltan.pgcache.perftest.Constants.CACHE_1;
 @Slf4j
 public class ExternalClient {
 
+    /**
+     * Retrieves or generates UUID data using the PostgreSQL cache.
+     *
+     * @param cacheRequest cache key fields
+     * @return cached or newly generated UUIDs
+     */
     @Cacheable(cacheManager = "pgCacheManager", value = CACHE_1)
     public List<UUID> getDataUsingPgCache(CacheRequest cacheRequest) {
         return getUuids();
     }
 
+    /**
+     * Retrieves or generates UUID data using the Redis cache.
+     *
+     * @param cacheRequest cache key fields
+     * @return cached or newly generated UUIDs
+     */
     @Cacheable(cacheManager = "redisCacheManager", value = CACHE_1)
     public List<UUID> getDataUsingRedisCache(CacheRequest cacheRequest) {
         return getUuids();
