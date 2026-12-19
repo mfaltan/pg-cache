@@ -12,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 public class PgCacheSerializerRequest implements PgCacheSerializer<CacheRequest> {
     private final ObjectMapper mapper;
 
+    /** {@inheritDoc} */
     @Override
     @SneakyThrows //just test purposes
     public byte[] serializeValue(CacheRequest value) {
@@ -19,6 +20,7 @@ public class PgCacheSerializerRequest implements PgCacheSerializer<CacheRequest>
         return mapper.writeValueAsBytes(value);
     }
 
+    /** {@inheritDoc} */
     @Override
     @SneakyThrows //just test purposes
     public CacheRequest deserialize(byte[] bytes) {

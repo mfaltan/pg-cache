@@ -29,6 +29,12 @@ public class CacheBenchmarkService {
     private final ExternalClient externalClient;
 
 
+    /**
+     * Measures throughput for repeated cache lookups after a warm-up phase.
+     *
+     * @param usePgCache {@code true} to benchmark PostgreSQL cache, {@code false} to benchmark Redis
+     * @return elapsed measurement time and operations per second
+     */
     public TestResult executeBenchmark(boolean usePgCache) {
 
         int writes = 200_000;

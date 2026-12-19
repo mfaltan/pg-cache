@@ -12,6 +12,7 @@ public record CacheEntry (
     byte[] value // serialized value
 ) {
 
+    /** {@inheritDoc} */
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -20,6 +21,7 @@ public record CacheEntry (
                 && Arrays.equals(value, value1);
     }
 
+    /** {@inheritDoc} */
     @Override
     public int hashCode() {
         int result = Arrays.hashCode(normalizedKey);
@@ -27,6 +29,7 @@ public record CacheEntry (
         return result;
     }
 
+    /** {@inheritDoc} */
     @Override
     @Nonnull
     public String toString() {

@@ -8,6 +8,11 @@ import org.springframework.cache.annotation.EnableCaching;
 @EnableCaching
 public class ExampleApplication {
 
+    /**
+     * Starts the example Spring Boot application.
+     *
+     * @param args command-line arguments
+     */
     public static void main(String[] args) {
         SpringApplication.run(ExampleApplication.class, args);
     }

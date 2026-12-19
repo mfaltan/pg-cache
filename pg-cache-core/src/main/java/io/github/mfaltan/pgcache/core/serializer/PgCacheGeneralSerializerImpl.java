@@ -17,6 +17,7 @@ import java.lang.reflect.Type;
 public class PgCacheGeneralSerializerImpl implements PgCacheGeneralSerializer {
     private final ObjectMapper mapper;
 
+    /** {@inheritDoc} */
     @Override
     public byte[] serialize(Object value) {
         try {
@@ -27,6 +28,7 @@ public class PgCacheGeneralSerializerImpl implements PgCacheGeneralSerializer {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public <T> T deserialize(byte[] bytes, Class<T> type) {
         try {
@@ -39,6 +41,7 @@ public class PgCacheGeneralSerializerImpl implements PgCacheGeneralSerializer {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public <T> T deserialize(byte[] bytes, Type type) {
         log.debug(Constants.MARKER, "Deserializing bytes to type [{}]", type);

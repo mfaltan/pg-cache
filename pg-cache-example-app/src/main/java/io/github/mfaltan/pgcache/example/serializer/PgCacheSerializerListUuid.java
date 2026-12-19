@@ -15,6 +15,7 @@ import java.util.UUID;
 public class PgCacheSerializerListUuid implements PgCacheSerializer<List<UUID>> {
     private final ObjectMapper mapper;
 
+    /** {@inheritDoc} */
     @Override
     @SneakyThrows //just test purposes
     public byte[] serializeValue(List<UUID> value) {
@@ -22,6 +23,7 @@ public class PgCacheSerializerListUuid implements PgCacheSerializer<List<UUID>> 
         return mapper.writeValueAsBytes(value);
     }
 
+    /** {@inheritDoc} */
     @Override
     @SneakyThrows //just test purposes
     public List<UUID> deserialize(byte[] bytes) {

@@ -21,6 +21,12 @@ public class PgCacheOperationContextInner {
     private final Supplier<Method> methodSupplier;
     private final boolean typeNeeded;
 
+    /**
+     * Generates a cache key from the result, wrapping it with its declared return type when required.
+     *
+     * @param result method result used to generate the key
+     * @return generated key, or {@code null} if the key function returns {@code null}
+     */
     @Nullable
     public Object generateKey(@Nullable Object result) {
         var rawKey = keyFunction.apply(result);
@@ -34,6 +40,11 @@ public class PgCacheOperationContextInner {
         return ret;
     }
 
+    /**
+     * Retrieves the configured cache key and wraps it with its declared return type when required.
+     *
+     * @return configured key, or {@code null} if the key supplier returns {@code null}
+     */
     @Nullable
     public Object getGeneratedKey() {
         var rawKey = keySupplier.get();

@@ -14,6 +14,7 @@ public class PgCacheResilienceFactory implements CacheResilienceFactory {
     private final CircuitBreakerRegistry registry;
     private final String prefix;
 
+    /** {@inheritDoc} */
     @Override
     public CacheResilience create(String cacheName) {
 
@@ -26,6 +27,12 @@ public class PgCacheResilienceFactory implements CacheResilienceFactory {
         return new PgCacheResilience(cb);
     }
 
+    /**
+     * Registers logging for circuit-breaker state transitions.
+     *
+     * @param cb circuit breaker to monitor
+     * @param cbName circuit breaker name used in log messages
+     */
     protected void configureMonitoring(CircuitBreaker cb, String cbName) {
         cb.getEventPublisher()
           .onStateTransition(event -> {

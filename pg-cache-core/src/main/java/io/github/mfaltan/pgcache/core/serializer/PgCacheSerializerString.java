@@ -13,6 +13,7 @@ public class PgCacheSerializerString implements PgCacheSerializer<String> {
 
     private final ObjectMapper mapper;
 
+    /** {@inheritDoc} */
     @Override
     public byte[] serializeValue(String value) {
         try {
@@ -22,6 +23,7 @@ public class PgCacheSerializerString implements PgCacheSerializer<String> {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public String deserialize(byte[] bytes) {
         try {

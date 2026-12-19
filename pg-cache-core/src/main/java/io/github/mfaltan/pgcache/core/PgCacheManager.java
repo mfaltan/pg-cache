@@ -34,11 +34,15 @@ public class PgCacheManager implements CacheManager {
 
     protected final Map<String, PgCache> caches = new HashMap<>();
 
+    /**
+     * Initializes the cache manager after dependency injection.
+     */
     @PostConstruct
     public void init() {
         //TODO here, all the configured caches are initialized. But later, other caches might be initialized on demand
     }
 
+    /** {@inheritDoc} */
     @Override
     public Cache getCache(@Nonnull String name) {
         if (caches.containsKey(name)) {
@@ -54,12 +58,16 @@ public class PgCacheManager implements CacheManager {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     @Nonnull
     public Collection<String> getCacheNames() {
         return unmodifiableSet(caches.keySet());
     }
 
+    /**
+     * Evicts expired entries from configured caches when cleanup is enabled.
+     */
     @Scheduled(cron = "${pg-cache.cleanup-cron:0 */30 * * * *}")
     public void cleanupJob() {
         MDC.put(properties.getTraceIdKey(), UUID.randomUUID().toString());

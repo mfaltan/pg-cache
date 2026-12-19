@@ -19,11 +19,23 @@ public class PerfTestController {
     private final CacheChaosService chaosService;
     private final CacheBenchmarkService benchmarkService;
 
+    /**
+     * Runs the cache resilience test.
+     *
+     * @param usePgCache {@code true} to test PostgreSQL cache, {@code false} to test Redis
+     * @return elapsed time and measured throughput
+     */
     @GetMapping(path = "/chaos")
     public TestResult testChaos(@RequestParam(name = "usePgCache", defaultValue = "true") boolean usePgCache) {
         return chaosService.executeTest(usePgCache);
     }
 
+    /**
+     * Runs the cache benchmark.
+     *
+     * @param usePgCache {@code true} to benchmark PostgreSQL cache, {@code false} to benchmark Redis
+     * @return elapsed time and measured throughput
+     */
     @GetMapping(path = "/benchmark")
     public TestResult testBenchmark(@RequestParam(name = "usePgCache", defaultValue = "true") boolean usePgCache) {
         return benchmarkService.executeBenchmark(usePgCache);

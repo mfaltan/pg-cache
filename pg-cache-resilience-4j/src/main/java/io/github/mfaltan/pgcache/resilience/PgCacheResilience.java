@@ -14,6 +14,7 @@ public class PgCacheResilience implements CacheResilience {
 
     private final CircuitBreaker circuitBreaker;
 
+    /** {@inheritDoc} */
     @Override
     public <T> T execute(Supplier<T> primary, Supplier<T> fallback) {
         var decorated = CircuitBreaker.decorateSupplier(circuitBreaker, primary);
@@ -29,6 +30,7 @@ public class PgCacheResilience implements CacheResilience {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public void execute(Runnable primary, Runnable fallback) {
         var decorated = CircuitBreaker.decorateRunnable(circuitBreaker, primary);

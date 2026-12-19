@@ -22,6 +22,12 @@ public class Cache3Controller {
 
     private final CacheService service;
 
+    /**
+     * Retrieves or generates cached data for the third example cache.
+     *
+     * @param request cache key fields
+     * @return matching cached data
+     */
     @PostMapping
     public CacheResponse get(@RequestBody @Valid CacheRequest request) {
         log.info(Constants.MARKER, "Cache3 get called with request [{}]", request);
@@ -29,6 +35,12 @@ public class Cache3Controller {
         return new CacheResponse(result);
     }
 
+    /**
+     * Evicts the entry identified by the supplied age values.
+     *
+     * @param age first age key
+     * @param age2 second age key
+     */
     @DeleteMapping
     public void evict(@RequestParam("age") int age,
                       @RequestParam("age2") int age2) {

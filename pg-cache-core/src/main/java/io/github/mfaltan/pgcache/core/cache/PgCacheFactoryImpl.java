@@ -18,6 +18,7 @@ public class PgCacheFactoryImpl extends AbstractPgCacheFactory implements PgCach
         super(store, executorHolder, generalSerializer, serializerConfiguration, properties);
     }
 
+    /** {@inheritDoc} */
     @Override
     protected PgCache createCache(String name,
                                   PgCacheStore store,

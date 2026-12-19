@@ -25,6 +25,12 @@ public class CacheChaosService {
     private final ExternalClient externalClient;
 
 
+    /**
+     * Runs concurrent cache requests to measure behavior under load.
+     *
+     * @param usePgCache {@code true} to use PostgreSQL cache, {@code false} to use Redis
+     * @return elapsed time and measured throughput
+     */
     public TestResult executeTest(boolean usePgCache) {
         int writes = 200000;
 
