@@ -1,9 +1,12 @@
 # pg-cache
 
-`pg-cache` is a Spring Boot cache provider that implements Spring's cache
-abstraction using PostgreSQL for storage. It lets applications use familiar
-annotations such as `@Cacheable` and `@CacheEvict` while keeping cache entries
-in a PostgreSQL database.
+`pg-cache` is a high-performance PostgreSQL cache for Spring Boot. It implements
+Spring's cache abstraction, so applications can use familiar annotations such
+as `@Cacheable` and `@CacheEvict`.
+
+> **Local comparison with Redis:** pg-cache delivered **more than 50% higher
+> throughput**.
+> [See the performance-test methodology and full results](#performance-test-details).
 
 The project targets Java 21 and Spring Boot 4.2.1. The repository currently
 builds as `1.0.0-SNAPSHOT`; use the version published to Maven Central when it
@@ -308,6 +311,38 @@ These are runnable repository demos, not artifacts to add as dependencies:
 - [`pg-cache-performance-test`](pg-cache-performance-test/) compares
   PostgreSQL caching with Redis using the same workload. Its endpoints run a
   throughput benchmark and a concurrent-load (“chaos”) test.
+
+#### Performance test details
+
+The performance-test app exposes two endpoints under `/perf-test`:
+
+- `/chaos?usePgCache=true|false` runs concurrent cache requests using a
+  parallel stream, without a separate warm-up phase.
+- `/benchmark?usePgCache=true|false` warms the cache with 10% of the workload,
+  then measures the full workload using 32 worker threads.
+
+The parameter defaults to `true` for PostgreSQL; set it to `false` to use
+Redis. Both modes start by clearing the selected cache. Each mode creates
+200,000 distinct request keys and invokes the same `@Cacheable` service method
+five times per key, for 1,000,000 calls. The service generates a random list of
+UUIDs on cache misses. The returned `totalMillis` and `opsPerSeconds` cover the
+timed phase; the benchmark's warm-up is excluded.
+
+One local sample run produced these results, with PostgreSQL installed natively
+and Redis running in Docker:
+
+| Test | Backend | Total time (ms) | Throughput (ops/s) |
+| --- | --- | ---: | ---: |
+| Chaos | PostgreSQL | 64,350 | 15,540.02 |
+| Chaos | Redis | 105,805 | 9,451.35 |
+| Benchmark | PostgreSQL | 76,074 | 13,145.10 |
+| Benchmark | Redis | 117,141 | 8,536.72 |
+
+In this run, PostgreSQL delivered about 64% higher throughput than Redis in
+chaos mode and 54% higher throughput in benchmark mode. Treat these numbers as
+illustrative, not as a general performance guarantee: results depend on the
+machine, database and Redis configuration, connection pools, deployment setup,
+and runtime load.
 
 ## License
 
