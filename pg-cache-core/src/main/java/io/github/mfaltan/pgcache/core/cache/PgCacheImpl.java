@@ -15,14 +15,22 @@ import io.github.mfaltan.pgcache.resilience.CacheResilience;
 import jakarta.annotation.Nonnull;
 import lombok.EqualsAndHashCode;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.task.TaskRejectedException;
 
 import java.lang.reflect.Type;
 import java.util.Arrays;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
+/**
+ * PostgreSQL-backed cache.
+ * <p>
+ * If an asynchronous operation is rejected with a {@link TaskRejectedException}, a warning is logged and the operation
+ * is skipped without propagating the exception.
+ */
 @Slf4j
 @EqualsAndHashCode
 public class PgCacheImpl implements PgCache {
@@ -113,7 +121,7 @@ public class PgCacheImpl implements PgCache {
         var keyEntry = keyToKeyEntry(key);
         var executor = executorHolder.getWriteExecutor();
         log.debug(Constants.MARKER, "About to put value with key [{}] to cache [{}]", key, name);
-        executor.execute(() -> resilience.execute(() -> putInternal(keyEntry, value), () -> getCacheNoOp().put(key, value)));
+        executeAsync(executor, "put", () -> resilience.execute(() -> putInternal(keyEntry, value), () -> getCacheNoOp().put(key, value)));
     }
 
     /** {@inheritDoc} */
@@ -122,7 +130,7 @@ public class PgCacheImpl implements PgCache {
         var keyEntry = keyToKeyEntry(key);
         var executor = executorHolder.getWriteExecutor();
         log.debug(Constants.MARKER, "About to evict value with key [{}] from cache [{}]", key, name);
-        executor.execute(() -> resilience.execute(() -> evictInternal(keyEntry), () -> getCacheNoOp().evict(key)));
+        executeAsync(executor, "evict", () -> resilience.execute(() -> evictInternal(keyEntry), () -> getCacheNoOp().evict(key)));
     }
 
     /** {@inheritDoc} */
@@ -130,7 +138,7 @@ public class PgCacheImpl implements PgCache {
     public void clear() {
         var executor = executorHolder.getClearExecutor();
         log.debug(Constants.MARKER, "About to clear cache [{}]", name);
-        executor.execute(() -> resilience.execute(() -> store.clear(name), getCacheNoOp()::clear));
+        executeAsync(executor, "clear", () -> resilience.execute(() -> store.clear(name), getCacheNoOp()::clear));
     }
 
     /**
@@ -163,7 +171,15 @@ public class PgCacheImpl implements PgCache {
     public void evictExpired(int limit) {
         var executor = executorHolder.getWriteExecutor();
         log.debug(Constants.MARKER, "About to evict expired from cache [{}]", name);
-        executor.execute(() -> resilience.execute(() -> store.evictExpired(limit, name), () -> getCacheNoOp().evictExpired(limit)));
+        executeAsync(executor, "evict-expired", () -> resilience.execute(() -> store.evictExpired(limit, name), () -> getCacheNoOp().evictExpired(limit)));
+    }
+
+    private void executeAsync(Executor executor, String operation, Runnable task) {
+        try {
+            executor.execute(task);
+        } catch (TaskRejectedException e) {
+            log.warn(Constants.MARKER, "Asynchronous cache operation [{}] for cache [{}] rejected; operation was skipped", operation, name, e);
+        }
     }
 
     /**
