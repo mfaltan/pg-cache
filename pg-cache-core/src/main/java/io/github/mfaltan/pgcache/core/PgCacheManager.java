@@ -78,8 +78,8 @@ public class PgCacheManager implements CacheManager {
     @Override
     @Nonnull
     public Collection<String> getCacheNames() {
-        var caches = getCaches();
-        return unmodifiableSet(caches.keySet());
+        var caches1 = getCaches();
+        return unmodifiableSet(caches1.keySet());
     }
 
     /**
@@ -93,9 +93,9 @@ public class PgCacheManager implements CacheManager {
                 log.debug(Constants.MARKER, "Cleanup job disabled");
                 return;
             }
-            var caches = getCaches();
-            log.debug(Constants.MARKER, "About to execute cleanup job for caches [{}]", caches.keySet());
-            caches.values().forEach(c -> c.evictExpired(properties.getCleanupLimit()));
+            var caches1 = getCaches();
+            log.debug(Constants.MARKER, "About to execute cleanup job for caches [{}]", caches1.keySet());
+            caches1.values().forEach(c -> c.evictExpired(properties.getCleanupLimit()));
         } finally {
             MDC.clear();
         }
