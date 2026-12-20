@@ -19,7 +19,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class PgCacheSerializerStringTest {
 
-    private static final byte[] BYTES = new byte[]{1, 2, 3};
+    private static final byte[] BYTES = {1, 2, 3};
     private static final String VALUE = "test";
 
     @InjectMocks

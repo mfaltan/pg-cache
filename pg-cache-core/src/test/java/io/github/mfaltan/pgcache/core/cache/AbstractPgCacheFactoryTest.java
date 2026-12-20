@@ -11,7 +11,6 @@ import io.github.mfaltan.pgcache.resilience.CacheResilience;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Map;
@@ -19,6 +18,7 @@ import java.util.Map;
 import static java.util.Collections.emptyMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -50,7 +50,7 @@ abstract class AbstractPgCacheFactoryTest {
     @Test
     void should_return_no_op_cache() {
         //GIVEN
-        var spiedFactory = Mockito.spy(factory);
+        var spiedFactory = spy(factory);
         var expected = new PgCacheNoOp(CACHE_NAME, PgCacheNoOp.Type.PERMANENTLY);
         doReturn(true).when(spiedFactory).isCacheDisabled(CACHE_NAME);
 
@@ -65,7 +65,7 @@ abstract class AbstractPgCacheFactoryTest {
     @Test
     void should_return_real_cache() {
         //GIVEN
-        var spiedFactory = Mockito.spy(factory);
+        var spiedFactory = spy(factory);
         var expected = createExpectedCache(CACHE_NAME, store, executorHolder, cacheResilience, generalSerializer, cacheSerializerPair, properties);
         doReturn(false).when(spiedFactory).isCacheDisabled(CACHE_NAME);
         doReturn(cacheSerializerPair).when(spiedFactory).getSerializerConfiguration(CACHE_NAME);

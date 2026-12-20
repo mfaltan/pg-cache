@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PgCacheGeneralSerializerNoOpTest {
 
+    public static final byte[] BYTES = "value".getBytes();
     private final PgCacheGeneralSerializerNoOp serializer = new PgCacheGeneralSerializerNoOp();
 
     @Test
@@ -17,14 +18,12 @@ class PgCacheGeneralSerializerNoOpTest {
 
     @Test
     void should_throw_unsupported_operation_exception_when_deserialize_with_class() {
-        assertThatThrownBy(() -> serializer.deserialize("value".getBytes(), String.class)).isInstanceOf(UnsupportedOperationException.class);
-
-
+        assertThatThrownBy(() -> serializer.deserialize(BYTES, String.class)).isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test
-    void should_throw_unsupported_operation_exception_when_deserialize_with_type_() {
+    void should_throw_unsupported_operation_exception_when_deserialize_with_type_null() {
         Type t = null;
-        assertThatThrownBy(() -> serializer.deserialize("value".getBytes(), t)).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> serializer.deserialize(BYTES, t)).isInstanceOf(UnsupportedOperationException.class);
     }
 }

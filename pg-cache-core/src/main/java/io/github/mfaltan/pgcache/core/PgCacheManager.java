@@ -36,10 +36,13 @@ public class PgCacheManager implements CacheManager {
 
     /**
      * Initializes the cache manager after dependency injection.
+     * <p>
+     * Currently, this method does not perform any operations, but it is a placeholder for future initialization logic.
+     * As default, individual caches will be initialized on demand when they are first accessed.
      */
     @PostConstruct
     public void init() {
-        //TODO here, all the configured caches are initialized. But later, other caches might be initialized on demand
+        // placeholder for future initialization logic, currently caches are initialized on demand
     }
 
     /** {@inheritDoc} */

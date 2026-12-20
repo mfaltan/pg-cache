@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.task.TaskDecorator;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -15,6 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -68,7 +68,7 @@ class PgCacheExecutorHolderTest {
     @Test
     void should_properly_initialize_and_destroy() {
         //GIVEN
-        PgCacheExecutorHolder spiedHolder = Mockito.spy(holder);
+        PgCacheExecutorHolder spiedHolder = spy(holder);
         when(asyncProperties.isEnabled()).thenReturn(true);
         when(asyncProperties.getWriteThreads()).thenReturn(WRITE_THREADS);
         when(asyncProperties.getClearThreads()).thenReturn(CLEAR_THREADS);

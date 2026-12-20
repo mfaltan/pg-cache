@@ -24,7 +24,7 @@ import static org.mockito.Mockito.when;
 class PgCacheGeneralSerializerImplTest {
 
     private static final String VALUE = "test-value";
-    private static final byte[] BYTES = new byte[]{1, 2, 3};
+    private static final byte[] BYTES = {1, 2, 3};
     private static final Class<String> CLAZZ = String.class;
 
     @InjectMocks
