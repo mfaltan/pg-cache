@@ -28,6 +28,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.cache.Cache;
 import org.springframework.cache.Cache.ValueWrapper;
+import org.springframework.core.task.TaskRejectedException;
 
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -37,11 +38,13 @@ import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -249,6 +252,19 @@ class PgCacheImplTest {
     }
 
     @Test
+    void should_ignore_rejected_put() {
+        var spiedCache = spy(cache);
+        doReturn(keyEntry).when(spiedCache).keyToKeyEntry(KEY);
+        when(executorHolder.getWriteExecutor()).thenReturn(executor);
+        rejectExecutor();
+
+        assertThatCode(() -> spiedCache.put(KEY, VALUE_1)).doesNotThrowAnyException();
+
+        verify(executorHolder).getWriteExecutor();
+        verify(executor).execute(any(Runnable.class));
+    }
+
+    @Test
     void should_evict_key() {
         //GIVEN
         var spiedCache = spy(cache);
@@ -268,6 +284,19 @@ class PgCacheImplTest {
     }
 
     @Test
+    void should_ignore_rejected_evict() {
+        var spiedCache = spy(cache);
+        doReturn(keyEntry).when(spiedCache).keyToKeyEntry(KEY);
+        when(executorHolder.getWriteExecutor()).thenReturn(executor);
+        rejectExecutor();
+
+        assertThatCode(() -> spiedCache.evict(KEY)).doesNotThrowAnyException();
+
+        verify(executorHolder).getWriteExecutor();
+        verify(executor).execute(any(Runnable.class));
+    }
+
+    @Test
     void should_clear() {
         //GIVEN
         var spiedCache = spy(cache);
@@ -283,6 +312,17 @@ class PgCacheImplTest {
         //THEN
         verify(cacheNoOp).clear();
         verify(store).clear(CACHE_NAME);
+    }
+
+    @Test
+    void should_ignore_rejected_clear() {
+        when(executorHolder.getClearExecutor()).thenReturn(executor);
+        rejectExecutor();
+
+        assertThatCode(() -> cache.clear()).doesNotThrowAnyException();
+
+        verify(executorHolder).getClearExecutor();
+        verify(executor).execute(any(Runnable.class));
     }
 
     @Test
@@ -337,6 +377,18 @@ class PgCacheImplTest {
         //THEN
         verify(cacheNoOp).evictExpired(limit);
         verify(store).evictExpired(limit, CACHE_NAME);
+    }
+
+    @Test
+    void should_ignore_rejected_expired_entry_eviction() {
+        int limit = 22;
+        when(executorHolder.getWriteExecutor()).thenReturn(executor);
+        rejectExecutor();
+
+        assertThatCode(() -> cache.evictExpired(limit)).doesNotThrowAnyException();
+
+        verify(executorHolder).getWriteExecutor();
+        verify(executor).execute(any(Runnable.class));
     }
 
     @Test
@@ -619,5 +671,9 @@ class PgCacheImplTest {
             primary.run();
             return null;
         }).when(executor).execute(any(Runnable.class));
+    }
+
+    private void rejectExecutor() {
+        doThrow(new TaskRejectedException("queue full")).when(executor).execute(any(Runnable.class));
     }
 }

@@ -218,6 +218,15 @@ pg-cache:
     clear-queue: 50
 ```
 
+The write and clear executors have bounded queues: `write-queue` limits queued
+writes and evictions, while `clear-queue` limits queued clears. When an
+executor's worker threads and queue are full, its default rejection policy
+rejects new tasks with a `TaskRejectedException` instead of allowing the queue
+to grow without bound. The cache logs a warning and skips a rejected write,
+eviction, expired-entry cleanup, or clear; the `TaskRejectedException` is not
+propagated to the caller. Increasing a queue capacity only delays rejection if
+work continues to arrive faster than it can be processed.
+
 Asynchronous cache retrieval uses the `async-get-timeout` and
 `async-get-with-loader-timeout` settings, in seconds.
 
