@@ -1,0 +1,301 @@
+# pg-cache
+
+`pg-cache` is a Spring Boot cache provider that implements Spring's cache
+abstraction using PostgreSQL for storage. It lets applications use familiar
+annotations such as `@Cacheable` and `@CacheEvict` while keeping cache entries
+in a PostgreSQL database.
+
+The project targets Java 21 and Spring Boot 4.2.1. The repository currently
+builds as `1.0.0-SNAPSHOT`; use the version published to Maven Central when it
+becomes available.
+
+## Features
+
+- Implements Spring's `Cache` and `CacheManager` APIs.
+- Creates a PostgreSQL partition for each cache and stores serialized keys,
+  values, and expiration timestamps.
+- Supports a default TTL and per-cache TTL overrides.
+- Can disable individual caches or the integration as a whole.
+- Uses Jackson serialization by default, with an option to provide cache-specific
+  key and value serializers.
+- Supports asynchronous cache writes and clears, plus scheduled expired-entry
+  cleanup.
+- Offers an optional Resilience4j circuit-breaker integration.
+- Supports separate PostgreSQL data sources for reads, writes, and
+  administrative operations.
+
+## Add the dependency
+
+For the core PostgreSQL cache integration without Resilience4j:
+
+```xml
+<properties>
+    <pg-cache.version>1.0.0</pg-cache.version>
+</properties>
+```
+
+Then add the starter dependency:
+
+```xml
+<dependency>
+    <groupId>io.github.mfaltan</groupId>
+    <artifactId>pg-cache-core-starter</artifactId>
+    <version>${pg-cache.version}</version>
+</dependency>
+```
+
+For the core integration with the Resilience4j circuit-breaker integration:
+
+```xml
+<dependency>
+    <groupId>io.github.mfaltan</groupId>
+    <artifactId>pg-cache-all-starter</artifactId>
+    <version>${pg-cache.version}</version>
+</dependency>
+```
+
+Replace `1.0.0` with a version actually available from Maven Central. The
+repository currently builds as `1.0.0-SNAPSHOT`. `pg-cache-resilience-starter`
+can also be added alongside
+`pg-cache-core-starter` when you want to select the integrations separately.
+
+## Configure PostgreSQL
+
+The cache uses the application's `spring.datasource` by default. Enable the
+integration with `pg-cache.enabled`:
+
+```yaml
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USER}
+    password: ${DATABASE_PASSWORD}
+
+pg-cache:
+  enabled: true
+  table-name: cache_data
+  default-ttl-seconds: 1800
+  cleanup-enabled: true
+  cleanup-limit: 1000
+  cleanup-cron: "0 */30 * * * *"
+  caches:
+    products:
+      ttl-seconds: 300
+    reports:
+      disabled: true
+```
+
+The `password` example uses an environment variable; do not put production
+credentials in source control.
+
+When enabled, the auto-configuration initializes the parent table and creates
+per-cache partitions as caches are first used. The database user must have the
+permissions required to create the table, index, and cache partitions. The
+default table name is `cache_data`; `pg-cache.table-name` changes it.
+
+If you need separate database credentials or connection pools, configure
+`pg-cache.datasource`, `pg-cache.write-datasource`, and
+`pg-cache.admin-datasource`. The read data source defaults to the application's
+Spring data source. The write data source defaults to the read data source, and
+the administrative data source defaults to the write data source.
+
+### Why three data sources?
+
+The three roles let you size pools and grant permissions independently:
+
+- **Read (`datasource`)** handles cache lookups. A larger read pool can help
+  when the application has many concurrent cache reads.
+- **Write (`write-datasource`)** handles inserts/updates, per-key removals, and
+  expired-entry cleanup. Keeping this pool separate can prevent write work from
+  consuming connections reserved for reads.
+- **Administrative (`admin-datasource`)** handles table, index, and partition
+  creation, as well as whole-cache clears (`TRUNCATE`). It can use credentials
+  with schema-management privileges, while the regular read and write users
+  avoid those privileges.
+
+Separate accounts are optional. If you do not configure them, the library
+reuses the read connection for writes and the write connection for
+administrative operations. For least privilege, configure distinct users and
+grant each only the operations needed for its role. Set each pool's
+`maximum-pool-size` to suit its expected load and the database's connection
+limit.
+
+For example, the following gives reads a larger pool and reserves
+administrative credentials for schema and cache-wide operations:
+
+```yaml
+pg-cache:
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${CACHE_READ_USER}
+    password: ${CACHE_READ_PASSWORD}
+    maximum-pool-size: 30
+  write-datasource:
+    url: ${DATABASE_URL}
+    username: ${CACHE_WRITE_USER}
+    password: ${CACHE_WRITE_PASSWORD}
+    maximum-pool-size: 10
+  admin-datasource:
+    url: ${DATABASE_URL}
+    username: ${CACHE_ADMIN_USER}
+    password: ${CACHE_ADMIN_PASSWORD}
+    maximum-pool-size: 2
+```
+
+## Use Spring's cache annotations
+
+Once `pg-cache.enabled` is `true`, caching is enabled by the starter. Use the
+`pgCacheManager` bean in Spring's cache annotations:
+
+```java
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.stereotype.Service;
+
+@Service
+public class ProductService {
+
+    @Cacheable(cacheNames = "products", cacheManager = "pgCacheManager", key = "#id")
+    public Product findById(long id) {
+        return loadProduct(id);
+    }
+
+    @CacheEvict(cacheNames = "products", cacheManager = "pgCacheManager", key = "#id")
+    public void invalidate(long id) {
+        // The cache entry is evicted after this method runs.
+    }
+}
+```
+
+The cache name in `cacheNames` selects the PostgreSQL partition and its
+configuration under `pg-cache.caches`.
+
+## Serialization
+
+By default, `pg-cache` uses the application's Jackson `ObjectMapper` to
+serialize keys and values. Its cache interceptor retains the method return type
+for deserialization.
+
+To supply custom serializers, set `pg-cache.custom-serializers` to `true` and
+provide a `PgCacheSerializerConfiguration` bean. Each configuration pairs a key
+serializer and value serializer; a `null` cache name registers the default pair:
+
+```java
+@Bean
+PgCacheSerializerConfiguration pgCacheSerializerConfiguration() {
+    return PgCacheSerializerConfiguration.builder()
+        .serializerConfiguration(null, defaultKeySerializer, defaultValueSerializer)
+        .serializerConfiguration("products", productKeySerializer, productSerializer)
+        .build();
+}
+```
+
+Implement `PgCacheSerializer<T>` for each serializer. When custom serialization
+is enabled, configure a serializer pair for every cache you use, or a default
+pair to use as a fallback.
+
+## TTL, cleanup, and asynchronous operations
+
+The default entry lifetime is 30 minutes (`default-ttl-seconds`). Set
+`ttl-seconds` under a cache's name to override it. Expired entries are ignored
+when read. Cleanup is disabled by default; enable it with
+`cleanup-enabled: true`. Cleanup runs on the configured cron schedule and
+removes at most `cleanup-limit` expired entries per cache on each run.
+
+Asynchronous writes and clears are disabled by default. Enable them and tune
+their thread and queue sizes as needed:
+
+```yaml
+pg-cache:
+  async:
+    enabled: true
+    write-threads: 4
+    write-queue: 100
+    clear-threads: 2
+    clear-queue: 50
+```
+
+Asynchronous cache retrieval uses the `async-get-timeout` and
+`async-get-with-loader-timeout` settings, in seconds.
+
+## Resilience4j integration
+
+Add `pg-cache-all-starter` or `pg-cache-resilience-starter` with the core
+starter to use Resilience4j circuit breakers. A breaker is created for each
+cache. Its name is `<prefix>-<cache-name>`; the default prefix is `pg-cache`.
+Configure it using Resilience4j's normal Spring Boot properties:
+
+```yaml
+pg-cache:
+  resilience:
+    prefix: pg-cache
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      pg-cache-products:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+```
+
+Without the Resilience4j starter, the core integration uses its no-op resilience
+implementation.
+
+## How storage works
+
+The library creates a partitioned parent table named by `pg-cache.table-name`.
+Each cache gets its own PostgreSQL **unlogged** partition. Cache keys are
+serialized and hashed for the database key; the serialized key is also stored
+to verify matches. Values are serialized bytes, with an expiration timestamp
+used to enforce TTL.
+
+Unlogged tables are intended for disposable cache data: PostgreSQL does not
+preserve them across crash recovery, and they are not replicated to standby
+servers. Do not use this cache as the authoritative store for application data.
+
+### Why JDBC instead of JPA?
+
+The cache store uses direct JDBC because its database operations are small and
+specific to a high-volume cache: upserting serialized bytes, looking up entries,
+deleting expired rows in limited batches, and managing PostgreSQL partitions.
+These operations do not need entity relationships or a persistence context.
+Using JDBC keeps the data path explicit and avoids introducing ORM mapping and
+entity lifecycle overhead for data that is only a disposable cache entry.
+
+Values in the cache data operations—such as keys, serialized bytes, TTL
+timestamps, and cleanup limits—are bound through JDBC `PreparedStatement`
+parameters rather than concatenated into SQL. This keeps those values as data,
+not executable SQL. Prepared statements cannot bind SQL identifiers, and
+partition creation also formats the cache name into its SQL statement. Keep the
+table and cache names trusted; do not derive them from user-controlled input.
+
+## Modules
+
+| Artifact | Purpose |
+| --- | --- |
+| `pg-cache-core-starter` | Spring Boot starter for the PostgreSQL cache |
+| `pg-cache-resilience-starter` | Resilience4j integration starter |
+| `pg-cache-all-starter` | Convenience starter including core and resilience |
+| `pg-cache-core` | Cache manager, cache implementation, serializers, and store |
+| `pg-cache-core-autoconfigure` | Spring Boot core auto-configuration |
+| `pg-cache-common` | Shared configuration and types |
+| `pg-cache-resilience` | Resilience interfaces and no-op implementation |
+| `pg-cache-resilience-4j` | Resilience4j-backed implementation |
+| `pg-cache-resilience-autoconfigure` | Spring Boot Resilience4j auto-configuration |
+
+### Example and performance-test applications
+
+These are runnable repository demos, not artifacts to add as dependencies:
+
+- [`pg-cache-example-app`](pg-cache-example-app/) demonstrates using
+  the starter in a Spring Boot application. It includes `@Cacheable` and
+  `@CacheEvict` examples, per-cache settings, custom serializers, and use of
+  more than one Spring `CacheManager`.
+- [`pg-cache-performance-test`](pg-cache-performance-test/) compares
+  PostgreSQL caching with Redis using the same workload. Its endpoints run a
+  throughput benchmark and a concurrent-load (“chaos”) test.
+
+## License
+
+This project is licensed under the Apache License 2.0. See [LICENSE](LICENSE).
