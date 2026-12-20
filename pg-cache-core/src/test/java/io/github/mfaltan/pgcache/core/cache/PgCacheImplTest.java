@@ -43,6 +43,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -153,7 +154,7 @@ class PgCacheImplTest {
     @Test
     void should_return_value_wrapper() {
         //GIVEN
-        var spiedCache = Mockito.spy(cache);
+        var spiedCache = spy(cache);
         doReturn(keyEntry).when(spiedCache).keyToKeyEntry(KEY);
         doReturn(cacheNoOp).when(spiedCache).getCacheNoOp();
         doReturn(vw1).when(spiedCache).getInternal(keyEntry);
@@ -171,7 +172,7 @@ class PgCacheImplTest {
     @Test
     void should_return_value_when_type_provided() {
         //GIVEN
-        var spiedCache = Mockito.spy(cache);
+        var spiedCache = spy(cache);
         doReturn(keyEntry).when(spiedCache).keyToKeyEntry(KEY);
         doReturn(cacheNoOp).when(spiedCache).getCacheNoOp();
         doReturn(VALUE_1).when(spiedCache).getInternal(keyEntry, CLASS_TYPE);
@@ -189,7 +190,7 @@ class PgCacheImplTest {
     @Test
     void should_return_value_and_not_call_loader() {
         //GIVEN
-        var spiedCache = Mockito.spy(cache);
+        var spiedCache = spy(cache);
         doReturn(vw1).when(spiedCache).get(KEY);
         when(vw1.get()).thenReturn(VALUE_1);
 
@@ -203,7 +204,7 @@ class PgCacheImplTest {
     @Test
     void should_call_loader_and_return_value() throws Exception {
         //GIVEN
-        var spiedCache = Mockito.spy(cache);
+        var spiedCache = spy(cache);
         doReturn(null).when(spiedCache).get(KEY);
         when(valueLoader.call()).thenReturn(VALUE_1);
         doNothing().when(spiedCache).put(KEY, VALUE_1);
@@ -219,7 +220,7 @@ class PgCacheImplTest {
     void should_call_loader_and_fail() throws Exception {
         //GIVEN
         var e = new RuntimeException();
-        var spiedCache = Mockito.spy(cache);
+        var spiedCache = spy(cache);
         doReturn(null).when(spiedCache).get(KEY);
         when(valueLoader.call()).thenThrow(e);
 
@@ -231,7 +232,7 @@ class PgCacheImplTest {
     @Test
     void should_put_value() {
         //GIVEN
-        var spiedCache = Mockito.spy(cache);
+        var spiedCache = spy(cache);
         doReturn(keyEntry).when(spiedCache).keyToKeyEntry(KEY);
         doReturn(cacheNoOp).when(spiedCache).getCacheNoOp();
         doNothing().when(spiedCache).putInternal(keyEntry, VALUE_1);
@@ -250,7 +251,7 @@ class PgCacheImplTest {
     @Test
     void should_evict_key() {
         //GIVEN
-        var spiedCache = Mockito.spy(cache);
+        var spiedCache = spy(cache);
         doReturn(keyEntry).when(spiedCache).keyToKeyEntry(KEY);
         doReturn(cacheNoOp).when(spiedCache).getCacheNoOp();
         doNothing().when(spiedCache).evictInternal(keyEntry);
@@ -269,7 +270,7 @@ class PgCacheImplTest {
     @Test
     void should_clear() {
         //GIVEN
-        var spiedCache = Mockito.spy(cache);
+        var spiedCache = spy(cache);
         doReturn(cacheNoOp).when(spiedCache).getCacheNoOp();
         when(executorHolder.getClearExecutor()).thenReturn(executor);
 
@@ -288,7 +289,7 @@ class PgCacheImplTest {
     @SuppressWarnings("unchecked")
     void should_retrieve() throws ExecutionException, InterruptedException {
         //GIVEN
-        var spiedCache = Mockito.spy(cache);
+        var spiedCache = spy(cache);
         doAnswer(invocation -> {
             var key = invocation.getArgument(0);
             Assertions.assertThat(key).isEqualTo(KEY);
@@ -307,7 +308,7 @@ class PgCacheImplTest {
     @Test
     void should_retrieve_with_loader() throws ExecutionException, InterruptedException {
         //GIVEN
-        var spiedCache = Mockito.spy(cache);
+        var spiedCache = spy(cache);
         doReturn(vw1).when(spiedCache).get(KEY);
 
         //WHEN
@@ -323,7 +324,7 @@ class PgCacheImplTest {
         //GIVEN
         int limit = 22;
 
-        var spiedCache = Mockito.spy(cache);
+        var spiedCache = spy(cache);
         doReturn(cacheNoOp).when(spiedCache).getCacheNoOp();
         when(executorHolder.getWriteExecutor()).thenReturn(executor);
 
@@ -451,7 +452,7 @@ class PgCacheImplTest {
     @Test
     void should_return_correct_cached_value_internal_typed() {
         //GIVEN
-        var spiedCache = Mockito.spy(cache);
+        var spiedCache = spy(cache);
         doReturn(cacheEntry).when(spiedCache).getCacheEntry(keyEntry);
         when(cacheEntry.value()).thenReturn(KEY_BYTES);
         doReturn(VALUE_1).when(spiedCache).deserializeValue(KEY_BYTES, String.class);
@@ -467,7 +468,7 @@ class PgCacheImplTest {
     @ValueSource(booleans = {true, false})
     void should_return_correct_null_value_internal_typed(boolean foundNull) {
         //GIVEN
-        var spiedCache = Mockito.spy(cache);
+        var spiedCache = spy(cache);
         doReturn(foundNull ? cacheEntry : null).when(spiedCache).getCacheEntry(keyEntry);
         if (foundNull) {
             when(cacheEntry.value()).thenReturn(null);
@@ -483,7 +484,7 @@ class PgCacheImplTest {
     @SuppressWarnings("unchecked")
     void should_put_internal() {
         //GIVEN
-        var spiedCache = Mockito.spy(cache);
+        var spiedCache = spy(cache);
         doReturn(KEY_BYTES).when(spiedCache).normalizeKey(keyEntry);
         doReturn(KEY_LONG).when(spiedCache).generateKey(KEY_BYTES);
         when(serializerPair.valueSerializer()).thenReturn(valueSerializer);
@@ -504,7 +505,7 @@ class PgCacheImplTest {
     @Test
     void should_evict_internal() {
         //GIVEN
-        var spiedCache = Mockito.spy(cache);
+        var spiedCache = spy(cache);
         doReturn(KEY_BYTES).when(spiedCache).normalizeKey(keyEntry);
         doReturn(KEY_LONG).when(spiedCache).generateKey(KEY_BYTES);
 

@@ -42,7 +42,7 @@ class PgCacheTaskDecoratorTest {
             mockedMdc.when(MDC::getCopyOfContextMap).thenReturn(null);
             mockedMdc.when(() -> MDC.get(KEY)).thenReturn(null);
 
-            var runnable = decorator.decorate(() -> assertThat(MDC.get(KEY)).isEqualTo(null));
+            var runnable = decorator.decorate(() -> assertThat(MDC.get(KEY)).isNull());
             runnable.run();
 
             mockedMdc.verify(MDC::clear, times(2));
