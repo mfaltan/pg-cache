@@ -17,6 +17,7 @@ pg-cache:
   table-name: cache_data_perf
   default-ttl-seconds: 60
   cleanup-enabled: false
+  # Cache names used by the benchmark must be declared here.
   caches:
     cache1:
       ttl-seconds: 5

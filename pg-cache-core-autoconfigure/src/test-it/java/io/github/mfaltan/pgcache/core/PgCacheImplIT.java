@@ -41,6 +41,8 @@ public class PgCacheImplIT {
         registry.add("pg-cache.admin-datasource.password", postgres::getPassword);
 
         registry.add("pg-cache.default-ttl-seconds", () -> 60);
+
+        registry.add("pg-cache.caches.cache1.ttl-seconds", () -> 30);
     }
 
     @Autowired

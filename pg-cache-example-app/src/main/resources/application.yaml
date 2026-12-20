@@ -13,6 +13,7 @@ pg-cache:
   cleanup-enabled: true
   cleanup-limit: 10
   cleanup-cron: "*/10 * * * * *"
+  # Cache names used by this app must be declared here.
   caches:
     cache1:
       ttl-seconds: 5

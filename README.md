@@ -12,8 +12,8 @@ becomes available.
 ## Features
 
 - Implements Spring's `Cache` and `CacheManager` APIs.
-- Creates a PostgreSQL partition for each cache and stores serialized keys,
-  values, and expiration timestamps.
+- Creates a PostgreSQL partition for each configured cache at startup and
+  stores serialized keys, values, and expiration timestamps.
 - Supports a default TTL and per-cache TTL overrides.
 - Can disable individual caches or the integration as a whole.
 - Uses Jackson serialization by default, with an option to provide cache-specific
@@ -88,9 +88,12 @@ pg-cache:
 The `password` example uses an environment variable; do not put production
 credentials in source control.
 
-When enabled, the auto-configuration initializes the parent table and creates
-per-cache partitions as caches are first used. The database user must have the
-permissions required to create the table, index, and cache partitions. The
+Entries under `pg-cache.caches` are the allowlist of cache names. Enabled
+caches are initialized at application startup; entries with `disabled: true`
+remain no-op caches. Requests for names not listed in `pg-cache.caches` log a
+warning and use a no-op cache. A configured cache that cannot be initialized
+causes application startup to fail. The database user must have the permissions
+required to create the table, index, and configured cache partitions. The
 default table name is `cache_data`; `pg-cache.table-name` changes it.
 
 If you need separate database credentials or connection pools, configure
@@ -167,8 +170,8 @@ public class ProductService {
 }
 ```
 
-The cache name in `cacheNames` selects the PostgreSQL partition and its
-configuration under `pg-cache.caches`.
+The cache name in `cacheNames` must be listed under `pg-cache.caches`; it
+selects the PostgreSQL partition and its configuration.
 
 ## Serialization
 
@@ -267,8 +270,9 @@ Values in the cache data operations—such as keys, serialized bytes, TTL
 timestamps, and cleanup limits—are bound through JDBC `PreparedStatement`
 parameters rather than concatenated into SQL. This keeps those values as data,
 not executable SQL. Prepared statements cannot bind SQL identifiers, and
-partition creation also formats the cache name into its SQL statement. Keep the
-table and cache names trusted; do not derive them from user-controlled input.
+partition creation also formats the cache name into its SQL statement. Cache
+names are taken only from the trusted `pg-cache.caches` configuration and used
+at startup; do not derive configured cache names from user-controlled input.
 
 ## Modules
 

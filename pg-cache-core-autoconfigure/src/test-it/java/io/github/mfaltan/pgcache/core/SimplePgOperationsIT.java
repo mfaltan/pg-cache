@@ -95,11 +95,13 @@ class SimplePgOperationsIT {
         var pgCacheProperties = new PgCacheProperties();
         pgCacheProperties.setCleanupEnabled(false);
         pgCacheProperties.setDefaultTtlSeconds(10);
+        pgCacheProperties.getCaches().put("cache1", new PgCacheProperties.CacheProperties());
         var cacheResilienceFactory = new NoOpCacheResilienceFactory();
         var executorHolder = new PgCacheExecutorHolder(pgCacheProperties.getAsync(), (s) -> (s));
         var serializerConfiguration = PgCacheSerializerConfiguration.builder().build();
         var cacheFactory = new PgCacheFactoryImpl(store, executorHolder, generalSerializer, serializerConfiguration, pgCacheProperties);
         var cacheManager = new PgCacheManager(cacheFactory, cacheResilienceFactory, pgCacheProperties);
+        cacheManager.init();
 
         return cacheManager.getCache("cache1");
     }
