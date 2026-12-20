@@ -16,19 +16,18 @@ import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.stubbing.Answer;
 import org.slf4j.MDC;
 
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Supplier;
 
+import static io.github.mfaltan.pgcache.core.cache.PgCacheNoOp.Type.PERMANENTLY;
 import static io.github.mfaltan.pgcache.core.cache.PgCacheNoOp.Type.TEMPORARILY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -65,18 +64,23 @@ class PgCacheManagerTest {
 
     @Test
     void should_not_crash_when_init() {
+        //GIVEN
+        when(properties.getCaches()).thenReturn(Map.of());
+
         //WHEN + THEN
         assertThatCode(() -> cacheManager.init()).doesNotThrowAnyException();
+        verify(properties).getCaches();
     }
 
     @Test
     void should_return_unmodifiable_cache_names() {
         //GIVEN
-        cacheManager.caches.put(CACHE_NAME_1, null);
+        PgCacheManager spiedManager = spy(cacheManager);
+        when(spiedManager.getCaches()).thenReturn(Map.of(CACHE_NAME_1, cache1));
         var expected = Set.of(CACHE_NAME_1);
 
         //WHEN + THEN
-        var actual = cacheManager.getCacheNames();
+        var actual = spiedManager.getCacheNames();
         assertThatThrownBy(() -> actual.add("something")).isInstanceOf(UnsupportedOperationException.class);
         assertThat(actual).isEqualTo(expected);
     }
@@ -84,94 +88,81 @@ class PgCacheManagerTest {
     @Test
     void should_return_found_cache() {
         //GIVEN
-        cacheManager.caches.put(CACHE_NAME_1, cache1);
+        PgCacheManager spiedManager = spy(cacheManager);
+        when(spiedManager.getCaches()).thenReturn(Map.of(CACHE_NAME_1, cache1));
 
         //WHEN
-        var actual = cacheManager.getCache(CACHE_NAME_1);
+        var actual = spiedManager.getCache(CACHE_NAME_1);
 
         //THEN
         assertThat(actual).isEqualTo(cache1);
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void should_return_created_cache() {
+    void should_initialize_configured_caches_at_startup() {
         //GIVEN
-        var expectedNoOpCache = new PgCacheNoOp(CACHE_NAME_1, TEMPORARILY);
-        var answer = createCacheResilienceAnswer(expectedNoOpCache, true);
+        var enabledCacheProperties = new PgCacheProperties.CacheProperties();
+        var disabledCacheProperties = new PgCacheProperties.CacheProperties();
+        disabledCacheProperties.setDisabled(true);
+        when(properties.getCaches()).thenReturn(Map.of(
+                CACHE_NAME_1, enabledCacheProperties,
+                "disabledCache", disabledCacheProperties));
         when(cacheResilienceFactory.create(CACHE_NAME_1)).thenReturn(cacheResilience);
         when(pgCacheFactory.createCache(CACHE_NAME_1, cacheResilience)).thenReturn(cache1);
-        when(cacheResilience.execute(any(Supplier.class), any(Supplier.class))).thenAnswer(answer);
 
         //WHEN
-        var actual = cacheManager.getCache(CACHE_NAME_1);
+        cacheManager.init();
 
         //THEN
-        assertThat(actual).isEqualTo(cache1);
-        assertThat(cacheManager.caches).isEqualTo(Map.of(CACHE_NAME_1, cache1));
+        assertThat(cacheManager.getCaches()).isEqualTo(Map.of(
+                CACHE_NAME_1, cache1,
+                "disabledCache", new PgCacheNoOp("disabledCache", PERMANENTLY)));
+        verify(properties).getCaches();
+        verify(cacheResilienceFactory).create(CACHE_NAME_1);
+        verify(pgCacheFactory).createCache(CACHE_NAME_1, cacheResilience);
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void should_return_created_cache_concurrently_created() {
+    void should_fail_startup_when_configured_cache_cannot_be_initialized() {
         //GIVEN
-        var expectedNoOpCache = new PgCacheNoOp(CACHE_NAME_1, TEMPORARILY);
-        var answer = createCacheResilienceAnswer(expectedNoOpCache, true);
-        when(cacheResilienceFactory.create(CACHE_NAME_1)).thenAnswer((Answer<CacheResilience>) invocation -> {
-            //to simulate, that someone else in the meantime created the cache
-            cacheManager.caches.put(CACHE_NAME_1, cache1);
-            return cacheResilience;
-        });
-        when(cacheResilience.execute(any(Supplier.class), any(Supplier.class))).thenAnswer(answer);
-
-        //WHEN
-        var actual = cacheManager.getCache(CACHE_NAME_1);
-
-        //THEN
-        assertThat(actual).isEqualTo(cache1);
-        assertThat(cacheManager.caches).isEqualTo(Map.of(CACHE_NAME_1, cache1));
-    }
-
-    @Test
-    @SuppressWarnings("unchecked")
-    void should_return_noop_cache() {
-        //GIVEN
-        var expectedNoOpCache = new PgCacheNoOp(CACHE_NAME_1, TEMPORARILY);
-        var answer = createCacheResilienceAnswer(expectedNoOpCache, false);
+        when(properties.getCaches()).thenReturn(Map.of(CACHE_NAME_1, new PgCacheProperties.CacheProperties()));
         when(cacheResilienceFactory.create(CACHE_NAME_1)).thenReturn(cacheResilience);
-        when(cacheResilience.execute(any(Supplier.class), any(Supplier.class))).thenAnswer(answer);
+        var exception = new IllegalStateException("database unavailable");
+        when(pgCacheFactory.createCache(CACHE_NAME_1, cacheResilience)).thenThrow(exception);
 
-        //WHEN
-        var actual = cacheManager.getCache(CACHE_NAME_1);
-
-        //THEN
-        assertThat(actual).isEqualTo(expectedNoOpCache);
-        assertThat(cacheManager.caches).isEmpty();
+        //WHEN + THEN
+        assertThatThrownBy(() -> cacheManager.init()).isSameAs(exception);
+        assertThat(cacheManager.getCaches()).isNull();
+        verify(properties).getCaches();
+        verify(cacheResilienceFactory).create(CACHE_NAME_1);
+        verify(pgCacheFactory).createCache(CACHE_NAME_1, cacheResilience);
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void should_return_null_cache_fallback() {
+    void should_return_noop_for_unconfigured_cache() {
         //GIVEN
-        var expectedNoOpCache = new PgCacheNoOp(CACHE_NAME_1, TEMPORARILY);
-        var answer = createCacheResilienceAnswer(null, false);
-        when(cacheResilienceFactory.create(CACHE_NAME_1)).thenReturn(cacheResilience);
-        when(cacheResilience.execute(any(Supplier.class), any(Supplier.class))).thenAnswer(answer);
+        PgCacheManager spiedManager = spy(cacheManager);
+        when(spiedManager.getCaches()).thenReturn(Map.of());
 
         //WHEN
-        var actual = cacheManager.getCache(CACHE_NAME_1);
+        var actual = spiedManager.getCache(CACHE_NAME_1);
 
         //THEN
-        assertThat(actual).isEqualTo(expectedNoOpCache);
-        assertThat(cacheManager.caches).isEmpty();
+        assertThat(actual).isEqualTo(new PgCacheNoOp(CACHE_NAME_1, TEMPORARILY));
+        assertThat(spiedManager.getCaches()).isEmpty();
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void should_execute_cleanup(boolean enabled) {
         //GIVEN
+        PgCacheManager spiedManager = spy(cacheManager);
+
         when(properties.getTraceIdKey()).thenReturn(TRACE_ID_KEY);
         when(properties.isCleanupEnabled()).thenReturn(enabled);
+        if (enabled) {
+            when(spiedManager.getCaches()).thenReturn(Map.of(CACHE_NAME_1, cache1));
+        }
 
         //WHEN + THEN
         try (MockedStatic<MDC> mockedMDC = Mockito.mockStatic(MDC.class);
@@ -179,12 +170,11 @@ class PgCacheManagerTest {
 
             mockedUUID.when(UUID::randomUUID).thenReturn(TRACE_ID_VALUE);
 
-            cacheManager.caches.put(CACHE_NAME_1, cache1);
             if (enabled) {
                 when(properties.getCleanupLimit()).thenReturn(CLEANUP_LIMIT);
             }
 
-            cacheManager.cleanupJob();
+            spiedManager.cleanupJob();
 
             if (enabled) {
                 verify(cache1).evictExpired(CLEANUP_LIMIT);
@@ -193,21 +183,5 @@ class PgCacheManagerTest {
             mockedMDC.verify(() -> MDC.put(TRACE_ID_KEY, TRACE_ID_VALUE.toString()));
             mockedMDC.verify(MDC::clear);
         }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Answer<PgCache> createCacheResilienceAnswer(PgCacheNoOp noOpCache, boolean primary) {
-        return invocation -> {
-            var supplier = (Supplier<PgCache>) invocation.getArguments()[0];
-            var supplierNoOp = (Supplier<PgCache>) invocation.getArguments()[1];
-
-            if (primary) {
-                var actualNoOpCache = supplierNoOp.get();
-                assertThat(actualNoOpCache).isEqualTo(noOpCache);
-                return supplier.get();
-            } else {
-                return noOpCache;
-            }
-        };
     }
 }
