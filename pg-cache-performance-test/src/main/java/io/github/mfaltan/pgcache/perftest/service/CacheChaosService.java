@@ -8,11 +8,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static io.github.mfaltan.pgcache.perftest.Constants.CACHE_1;
 
@@ -48,7 +47,7 @@ public class CacheChaosService {
         }
         Collections.shuffle(testData);
 
-        var startTime = LocalDateTime.now();
+        long startTime = System.nanoTime();
         testData.stream()
                 .parallel()
                 .forEach(t -> {
@@ -59,8 +58,7 @@ public class CacheChaosService {
                     }
                 });
 
-        var endTime = LocalDateTime.now();
-        var diffMillis = Duration.between(startTime, endTime).toMillis();
+        long diffMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startTime);
 
         double opsPerSec = (testData.size() * 1_000.0) / diffMillis;
 
