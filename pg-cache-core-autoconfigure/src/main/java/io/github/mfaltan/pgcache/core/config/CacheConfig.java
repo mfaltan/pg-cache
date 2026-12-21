@@ -28,7 +28,7 @@ import org.springframework.core.task.TaskDecorator;
 
 import java.time.LocalDateTime;
 
-@Configuration
+@Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(PgCacheConfigurationProperties.class)
 @Slf4j
 public class CacheConfig {

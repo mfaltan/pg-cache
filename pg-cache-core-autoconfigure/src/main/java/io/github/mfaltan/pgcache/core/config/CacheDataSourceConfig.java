@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-@Configuration
+@Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({PgCacheConfigurationProperties.class, SpringDataSourceProperties.class})
 @Slf4j
 public class CacheDataSourceConfig {
