@@ -5,7 +5,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-@Configuration
+@Configuration(proxyBeanMethods = false)
 @EnableCaching
 @EnableScheduling
 @Import({CacheConfig.class, CacheGeneralSerializerConfig.class, CacheDataSourceConfig.class})
