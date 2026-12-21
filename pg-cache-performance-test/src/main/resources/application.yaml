@@ -13,6 +13,8 @@ spring:
 
 pg-cache:
   enabled: true
+  resilience:
+    enabled: false
   custom-serializers: false
   table-name: cache_data_perf
   default-ttl-seconds: 60
