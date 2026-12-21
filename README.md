@@ -29,7 +29,7 @@ becomes available.
 
 ## Add the dependency
 
-For the core PostgreSQL cache integration without Resilience4j:
+Add the pg-cache starter:
 
 ```xml
 <properties>
@@ -42,25 +42,13 @@ Then add the starter dependency:
 ```xml
 <dependency>
     <groupId>io.github.mfaltan</groupId>
-    <artifactId>pg-cache-core-starter</artifactId>
-    <version>${pg-cache.version}</version>
-</dependency>
-```
-
-For the core integration with the Resilience4j circuit-breaker integration:
-
-```xml
-<dependency>
-    <groupId>io.github.mfaltan</groupId>
-    <artifactId>pg-cache-all-starter</artifactId>
+    <artifactId>pg-cache-starter</artifactId>
     <version>${pg-cache.version}</version>
 </dependency>
 ```
 
 Replace `1.0.0` with a version actually available from Maven Central. The
-repository currently builds as `1.0.0-SNAPSHOT`. `pg-cache-resilience-starter`
-can also be added alongside
-`pg-cache-core-starter` when you want to select the integrations separately.
+repository currently builds as `1.0.0-SNAPSHOT`.
 
 ## Configure PostgreSQL
 
@@ -235,10 +223,14 @@ Asynchronous cache retrieval uses the `async-get-timeout` and
 
 ## Resilience4j integration
 
-Add `pg-cache-all-starter` or `pg-cache-resilience-starter` with the core
-starter to use Resilience4j circuit breakers. A breaker is created for each
-cache. Its name is `<prefix>-<cache-name>`; the default prefix is `pg-cache`.
-Configure it using Resilience4j's normal Spring Boot properties:
+The single `pg-cache-starter` includes the resilience auto-configuration, but
+does not pull in Resilience4j. Add the Resilience4j Spring Boot integration to
+your application to activate circuit breakers. Without Resilience4j on the
+classpath, the core integration uses its no-op resilience implementation.
+
+A breaker is created for each cache. Its name is `<prefix>-<cache-name>`; the
+default prefix is `pg-cache`. Configure it using Resilience4j's normal Spring
+Boot properties:
 
 ```yaml
 pg-cache:
@@ -254,8 +246,10 @@ resilience4j:
         failure-rate-threshold: 50
 ```
 
-Without the Resilience4j starter, the core integration uses its no-op resilience
-implementation.
+For example, add `resilience4j-spring-boot4` alongside the pg-cache starter.
+The circuit-breaker dependencies are provided by the library modules rather
+than transitively imposed, so the no-op implementation remains active when
+Resilience4j is not on the application classpath.
 
 ## How storage works
 
@@ -290,9 +284,7 @@ at startup; do not derive configured cache names from user-controlled input.
 
 | Artifact | Purpose |
 | --- | --- |
-| `pg-cache-core-starter` | Spring Boot starter for the PostgreSQL cache |
-| `pg-cache-resilience-starter` | Resilience4j integration starter |
-| `pg-cache-all-starter` | Convenience starter including core and resilience |
+| `pg-cache-starter` | Spring Boot starter including core and resilience auto-configuration |
 | `pg-cache-core` | Cache manager, cache implementation, serializers, and store |
 | `pg-cache-core-autoconfigure` | Spring Boot core auto-configuration |
 | `pg-cache-common` | Shared configuration and types |
