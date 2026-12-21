@@ -6,6 +6,7 @@ import io.github.mfaltan.pgcache.core.config.datasource.DataSourceHolder;
 import io.github.mfaltan.pgcache.core.store.PgCacheStore;
 import io.github.mfaltan.pgcache.resilience.CacheResilienceFactory;
 import io.github.mfaltan.pgcache.resilience.NoOpCacheResilienceFactory;
+import io.github.mfaltan.pgcache.resilience.config.PgCacheResilienceEnabledConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
@@ -18,18 +19,15 @@ import static org.mockito.Mockito.mock;
 
 class PgCacheResilienceOptionalDependencyTest {
 
-    private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(PgCacheResilienceAutoConfiguration.class))
-            .withUserConfiguration(TestBeans.class, CacheConfig.class)
-            .withClassLoader(new FilteredClassLoader("io.github.resilience4j"));
+    private final ApplicationContextRunner contextRunner = new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(PgCacheResilienceAutoConfiguration.class)).withUserConfiguration(PgCacheResilienceEnabledConfiguration.class, TestBeans.class, CacheConfig.class).withClassLoader(new FilteredClassLoader("io.github.resilience4j"));
 
     @Test
-    void usesCoreNoOpFactoryWhenResilience4jIsAbsent() {
-        contextRunner.run(context -> {
+    void usesNonPrimaryNoOpFactoryWhenResilience4jIsAbsent() {
+        contextRunner.withPropertyValues("pg-cache.resilience.enabled=true").run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(CacheResilienceFactory.class);
-            assertThat(context.getBean(CacheResilienceFactory.class))
-                    .isInstanceOf(NoOpCacheResilienceFactory.class);
+            assertThat(context.getBean(CacheResilienceFactory.class)).isInstanceOf(NoOpCacheResilienceFactory.class);
+            assertThat(context.getBeanFactory().getBeanDefinition("pgCacheResilienceFactoryWithoutResilience4j").isPrimary()).isFalse();
         });
     }
 
@@ -51,4 +49,5 @@ class PgCacheResilienceOptionalDependencyTest {
             return mock(DataSourceHolder.class);
         }
     }
+
 }

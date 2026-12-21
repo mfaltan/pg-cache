@@ -16,7 +16,6 @@ import io.github.mfaltan.pgcache.core.store.PgCacheStore;
 import io.github.mfaltan.pgcache.core.store.PgCacheStoreImpl;
 import io.github.mfaltan.pgcache.core.util.CurrentDateTimeProvider;
 import io.github.mfaltan.pgcache.resilience.CacheResilienceFactory;
-import io.github.mfaltan.pgcache.resilience.NoOpCacheResilienceFactory;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -81,13 +80,6 @@ public class CacheConfig {
         log.info(Constants.MARKER, "Initializing pg cache manager");
 
         return new PgCacheManager(pgCacheFactory, cacheResilienceFactory, properties);
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
-    CacheResilienceFactory pgCacheResilienceFactory() {
-        log.info(Constants.MARKER, "Initializing pg cache noOp resilience factory");
-        return new NoOpCacheResilienceFactory();
     }
 
     @Bean
