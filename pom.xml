@@ -20,10 +20,8 @@
 
         <module>pg-cache-core</module>
         <module>pg-cache-core-autoconfigure</module>
-        <module>pg-cache-core-starter</module>
         <module>pg-cache-resilience-autoconfigure</module>
-        <module>pg-cache-resilience-starter</module>
-        <module>pg-cache-all-starter</module>
+        <module>pg-cache-starter</module>
 
         <!-- examples -->
         <module>pg-cache-example-app</module>
@@ -97,12 +95,6 @@
                 <version>${project.version}</version>
             </dependency>
 
-            <dependency>
-                <groupId>io.github.mfaltan</groupId>
-                <artifactId>pg-cache-core-starter</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-
             <!-- Resilience -->
             <dependency>
                 <groupId>io.github.mfaltan</groupId>
@@ -124,14 +116,7 @@
 
             <dependency>
                 <groupId>io.github.mfaltan</groupId>
-                <artifactId>pg-cache-resilience-starter</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-
-            <!-- Aggregators -->
-            <dependency>
-                <groupId>io.github.mfaltan</groupId>
-                <artifactId>pg-cache-all-starter</artifactId>
+                <artifactId>pg-cache-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>
 

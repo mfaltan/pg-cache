@@ -32,7 +32,7 @@
 
         <dependency>
             <groupId>io.github.mfaltan</groupId>
-            <artifactId>pg-cache-all-starter</artifactId>
+            <artifactId>pg-cache-starter</artifactId>
         </dependency>
 
         <dependency>

@@ -1,7 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
-         http://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
 
     <modelVersion>4.0.0</modelVersion>
 
@@ -11,12 +11,10 @@
         <version>1.0.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>pg-cache-core-starter</artifactId>
-    <name>pg-cache-spring-boot-starter</name>
+    <artifactId>pg-cache-starter</artifactId>
     <packaging>jar</packaging>
 
     <dependencies>
-
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
@@ -32,6 +30,14 @@
             <artifactId>pg-cache-core</artifactId>
         </dependency>
 
-    </dependencies>
+        <dependency>
+            <groupId>io.github.mfaltan</groupId>
+            <artifactId>pg-cache-resilience-autoconfigure</artifactId>
+        </dependency>
 
+        <dependency>
+            <groupId>io.github.mfaltan</groupId>
+            <artifactId>pg-cache-resilience-4j</artifactId>
+        </dependency>
+    </dependencies>
 </project>
