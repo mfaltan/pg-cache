@@ -26,8 +26,9 @@ public interface PgCacheStore {
      *
      * @param key normalized cache key
      * @param name cache name
+     * @return number of rows removed
      */
-    void remove(Long key, String name);
+    int remove(Long key, String name);
 
     /**
      * Removes all entries from a cache.
@@ -50,6 +51,7 @@ public interface PgCacheStore {
      *
      * @param limit maximum number of expired entries to remove
      * @param name cache name
+     * @return number of rows removed
      */
-    void evictExpired(int limit, String name);
+    int evictExpired(int limit, String name);
 }

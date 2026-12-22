@@ -7,6 +7,7 @@ import io.github.mfaltan.pgcache.core.serializer.PgCacheGeneralSerializer;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerConfiguration;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerPair;
 import io.github.mfaltan.pgcache.core.store.PgCacheStore;
+import io.github.mfaltan.pgcache.metrics.PgCacheMetrics;
 import io.github.mfaltan.pgcache.resilience.CacheResilience;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
@@ -33,7 +34,7 @@ public abstract class AbstractPgCacheFactory {
      * @param cacheResilience resilience strategy for cache operations
      * @return the cache instance
      */
-    public PgCache createCache(String name, CacheResilience cacheResilience) {
+    public PgCache createCache(String name, CacheResilience cacheResilience, PgCacheMetrics metrics) {
         boolean cacheDisabled = isCacheDisabled(name);
 
         if (cacheDisabled) {
@@ -43,7 +44,7 @@ public abstract class AbstractPgCacheFactory {
             log.debug(Constants.MARKER, "Creating new cache [{}]", name);
             var cacheSerializerPair = getSerializerConfiguration(name);
             store.initCache(name);
-            return createCache(name, store, executorHolder, cacheResilience, generalSerializer, cacheSerializerPair, properties);
+            return createCache(name, store, executorHolder, cacheResilience, metrics, generalSerializer, cacheSerializerPair, properties);
         }
     }
 
@@ -54,6 +55,7 @@ public abstract class AbstractPgCacheFactory {
      * @param store backing store
      * @param cacheExecutorHolder executors used for asynchronous operations
      * @param cacheResilience resilience strategy
+     * @param metrics per-cache metrics instance
      * @param generalSerializer default serializer
      * @param cacheSerializerPair configured custom serializers, if any
      * @param properties cache configuration
@@ -63,6 +65,7 @@ public abstract class AbstractPgCacheFactory {
                                            PgCacheStore store,
                                            CacheExecutorHolder cacheExecutorHolder,
                                            CacheResilience cacheResilience,
+                                           PgCacheMetrics metrics,
                                            PgCacheGeneralSerializer generalSerializer,
                                            PgCacheSerializerPair cacheSerializerPair,
                                            PgCacheProperties properties);

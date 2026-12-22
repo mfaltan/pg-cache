@@ -132,7 +132,7 @@ public class PgCacheStoreImpl implements PgCacheStore {
 
     /** {@inheritDoc} */
     @Override
-    public void evictExpired(int limit, String name) {
+    public int evictExpired(int limit, String name) {
         log.debug(Constants.MARKER, "Evicting expired entries from cache [{}]", name);
 
         var partitionName = getPartitionName(name);
@@ -153,9 +153,10 @@ public class PgCacheStoreImpl implements PgCacheStore {
                  var ps = conn.prepareStatement(sql)) {
                 ps.setTimestamp(1, Timestamp.valueOf(now));
                 ps.setInt(2, limit);
-                ps.executeUpdate();
+                int removedCount = ps.executeUpdate();
 
                 log.info(MARKER, "Part of the expired entries for cache [{}] was evicted", name);
+                return removedCount;
             }
         } catch (SQLException e) {
             throw new PgCacheStoreException("Limited evict failed", e);
@@ -164,7 +165,7 @@ public class PgCacheStoreImpl implements PgCacheStore {
 
     /** {@inheritDoc} */
     @Override
-    public void remove(Long key, String name) {
+    public int remove(Long key, String name) {
         log.debug(Constants.MARKER, "Removing key [{}] from cache [{}]", key, name);
 
         var partitionName = getPartitionName(name);
@@ -179,7 +180,7 @@ public class PgCacheStoreImpl implements PgCacheStore {
             ps.setString(1, name);
             ps.setLong(2, key);
 
-            ps.executeUpdate();
+            return ps.executeUpdate();
 
         } catch (SQLException e) {
             throw new PgCacheStoreException("Failed to REMOVE cache entry", e);
@@ -256,4 +257,5 @@ public class PgCacheStoreImpl implements PgCacheStore {
     private String getPartitionName(String name) {
         return tableName + "_" + name;
     }
+
 }

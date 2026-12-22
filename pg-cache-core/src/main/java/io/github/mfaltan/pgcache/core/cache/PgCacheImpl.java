@@ -11,6 +11,7 @@ import io.github.mfaltan.pgcache.core.serializer.PgCacheGeneralSerializer;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializer;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerPair;
 import io.github.mfaltan.pgcache.core.store.PgCacheStore;
+import io.github.mfaltan.pgcache.metrics.PgCacheMetrics;
 import io.github.mfaltan.pgcache.resilience.CacheResilience;
 import jakarta.annotation.Nonnull;
 import lombok.EqualsAndHashCode;
@@ -38,6 +39,7 @@ public class PgCacheImpl implements PgCache {
     private final PgCacheStore store;
     private final CacheExecutorHolder executorHolder;
     private final CacheResilience resilience;
+    private final PgCacheMetrics metrics;
     private final PgCacheGeneralSerializer generalSerializer;
     private final PgCacheSerializerPair serializerPair;
     private final PgCacheNoOp cacheNoOp;
@@ -49,6 +51,7 @@ public class PgCacheImpl implements PgCache {
                        PgCacheStore store,
                        CacheExecutorHolder executorHolder,
                        CacheResilience resilience,
+                       PgCacheMetrics metrics,
                        PgCacheGeneralSerializer generalSerializer,
                        PgCacheSerializerPair serializerPair,
                        PgCacheProperties properties) {
@@ -56,6 +59,7 @@ public class PgCacheImpl implements PgCache {
         this.store = store;
         this.executorHolder = executorHolder;
         this.resilience = resilience;
+        this.metrics = metrics;
         this.generalSerializer = generalSerializer;
         this.serializerPair = serializerPair;
         this.cacheNoOp = new PgCacheNoOp(name, PgCacheNoOp.Type.TEMPORARILY);
@@ -84,15 +88,15 @@ public class PgCacheImpl implements PgCache {
     /** {@inheritDoc} */
     @Override
     public ValueWrapper get(@Nonnull Object key) {
-        var keyEntry = keyToKeyEntry(key);
-        return resilience.execute(() -> getInternal(keyEntry), () -> getCacheNoOp().get(key));
+        var keyEntry = trackFailure(() -> keyToKeyEntry(key));
+        return resilience.execute(() -> trackFailure(() -> getInternal(keyEntry)), () -> getCacheNoOp().get(key));
     }
 
     /** {@inheritDoc} */
     @Override
     public <T> T get(@Nonnull Object key, Class<T> type) {
-        var keyEntry = keyToKeyEntry(key);
-        return resilience.execute(() -> getInternal(keyEntry, type), () -> getCacheNoOp().get(key, type));
+        var keyEntry = trackFailure(() -> keyToKeyEntry(key));
+        return resilience.execute(() -> trackFailure(() -> getInternal(keyEntry, type)), () -> getCacheNoOp().get(key, type));
     }
 
     /** {@inheritDoc} */
@@ -109,6 +113,7 @@ public class PgCacheImpl implements PgCache {
             log.debug(Constants.MARKER, "About to call loader for key [{}] and cache [{}]", key, name);
             value = valueLoader.call();
         } catch (Exception e) {
+            safelyRecordMetric(metrics::fail);
             throw new ValueRetrievalException(key, valueLoader, e);
         }
         put(key, value);
@@ -118,19 +123,19 @@ public class PgCacheImpl implements PgCache {
     /** {@inheritDoc} */
     @Override
     public void put(@Nonnull Object key, Object value) {
-        var keyEntry = keyToKeyEntry(key);
+        var keyEntry = trackFailure(() -> keyToKeyEntry(key));
         var executor = executorHolder.getWriteExecutor();
         log.debug(Constants.MARKER, "About to put value with key [{}] to cache [{}]", key, name);
-        executeAsync(executor, "put", () -> resilience.execute(() -> putInternal(keyEntry, value), () -> getCacheNoOp().put(key, value)));
+        executeAsync(executor, "put", () -> resilience.execute(() -> trackFailure(() -> putInternal(keyEntry, value)), () -> getCacheNoOp().put(key, value)));
     }
 
     /** {@inheritDoc} */
     @Override
     public void evict(@Nonnull Object key) {
-        var keyEntry = keyToKeyEntry(key);
+        var keyEntry = trackFailure(() -> keyToKeyEntry(key));
         var executor = executorHolder.getWriteExecutor();
         log.debug(Constants.MARKER, "About to evict value with key [{}] from cache [{}]", key, name);
-        executeAsync(executor, "evict", () -> resilience.execute(() -> evictInternal(keyEntry), () -> getCacheNoOp().evict(key)));
+        executeAsync(executor, "evict", () -> resilience.execute(() -> trackFailure(() -> evictInternal(keyEntry)), () -> getCacheNoOp().evict(key)));
     }
 
     /** {@inheritDoc} */
@@ -138,7 +143,10 @@ public class PgCacheImpl implements PgCache {
     public void clear() {
         var executor = executorHolder.getClearExecutor();
         log.debug(Constants.MARKER, "About to clear cache [{}]", name);
-        executeAsync(executor, "clear", () -> resilience.execute(() -> store.clear(name), getCacheNoOp()::clear));
+        executeAsync(executor, "clear", () -> resilience.execute(() -> trackFailure(() -> {
+            store.clear(name);
+            safelyRecordMetric(metrics::clear);
+        }), getCacheNoOp()::clear));
     }
 
     /**
@@ -171,13 +179,17 @@ public class PgCacheImpl implements PgCache {
     public void evictExpired(int limit) {
         var executor = executorHolder.getWriteExecutor();
         log.debug(Constants.MARKER, "About to evict expired from cache [{}]", name);
-        executeAsync(executor, "evict-expired", () -> resilience.execute(() -> store.evictExpired(limit, name), () -> getCacheNoOp().evictExpired(limit)));
+        executeAsync(executor, "evict-expired", () -> resilience.execute(() -> trackFailure(() -> {
+            int removedCount = store.evictExpired(limit, name);
+            safelyRecordMetric(() -> metrics.evictExpired(removedCount));
+        }), () -> getCacheNoOp().evictExpired(limit)));
     }
 
     private void executeAsync(Executor executor, String operation, Runnable task) {
         try {
             executor.execute(task);
         } catch (TaskRejectedException e) {
+            safelyRecordMetric(metrics::fail);
             log.warn(Constants.MARKER, "Asynchronous cache operation [{}] for cache [{}] rejected; operation was skipped", operation, name, e);
         }
     }
@@ -245,7 +257,8 @@ public class PgCacheImpl implements PgCache {
     protected void evictInternal(KeyEntry keyEntry) {
         byte[] normalizedKey = normalizeKey(keyEntry);
         Long longKey = generateKey(normalizedKey);
-        store.remove(longKey, name);
+        int removedCount = store.remove(longKey, name);
+        safelyRecordMetric(() -> metrics.evict(removedCount));
     }
 
     /**
@@ -309,7 +322,11 @@ public class PgCacheImpl implements PgCache {
         Long longKey = generateKey(normalizedKey);
 
         CacheEntry data = store.get(longKey, name);
-        if (data == null || !Arrays.equals(data.normalizedKey(), normalizedKey)) return null;
+        if (data == null || !Arrays.equals(data.normalizedKey(), normalizedKey)) {
+            safelyRecordMetric(metrics::miss);
+            return null;
+        }
+        safelyRecordMetric(metrics::hit);
         return data;
     }
 
@@ -360,6 +377,32 @@ public class PgCacheImpl implements PgCache {
             return ser.serializeValue(value);
         } else {
             return generalSerializer.serialize(value);
+        }
+    }
+
+    private <T> T trackFailure(Supplier<T> operation) {
+        try {
+            return operation.get();
+        } catch (RuntimeException e) {
+            safelyRecordMetric(metrics::fail);
+            throw e;
+        }
+    }
+
+    private void trackFailure(Runnable operation) {
+        try {
+            operation.run();
+        } catch (RuntimeException e) {
+            safelyRecordMetric(metrics::fail);
+            throw e;
+        }
+    }
+
+    private void safelyRecordMetric(Runnable metricCall) {
+        try {
+            metricCall.run();
+        } catch (RuntimeException e) {
+            log.warn(Constants.MARKER, "Failed to record metrics for cache [{}]", name, e);
         }
     }
 }

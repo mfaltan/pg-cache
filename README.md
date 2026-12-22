@@ -270,8 +270,8 @@ Metrics are disabled by default. When disabled, pg-cache selects its no-op
 factory. When enabled without Micrometer on the classpath or without a
 `MeterRegistry` bean, it also falls back to the no-op factory. Applications can
 provide their own `PgCacheMetricsFactory` bean to override the enabled-mode
-default. At this stage the metrics interfaces do not define measurement
-methods, and pg-cache does not yet publish cache measurements.
+default. The current hooks only log events at debug level; pg-cache does not yet
+publish counters or other measurements.
 
 ## How storage works
 
