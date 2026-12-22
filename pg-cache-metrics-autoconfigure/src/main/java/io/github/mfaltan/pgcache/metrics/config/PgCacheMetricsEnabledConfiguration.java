@@ -1,9 +1,9 @@
 package io.github.mfaltan.pgcache.metrics.config;
 
 import io.github.mfaltan.pgcache.common.Constants;
-import io.github.mfaltan.pgcache.metrics.MicrometerPgCacheMetricsFactory;
 import io.github.mfaltan.pgcache.metrics.NoOpPgCacheMetricsFactory;
 import io.github.mfaltan.pgcache.metrics.PgCacheMetricsFactory;
+import io.github.mfaltan.pgcache.metrics.PgCacheMetricsFactoryImpl;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -27,7 +27,7 @@ public class PgCacheMetricsEnabledConfiguration {
 
         if (meterRegistry != null) {
             log.info(Constants.MARKER, "Pg-cache Micrometer integration enabled");
-            return new MicrometerPgCacheMetricsFactory(meterRegistry);
+            return new PgCacheMetricsFactoryImpl(meterRegistry);
         }
 
         log.warn(Constants.MARKER, "MeterRegistry bean is not available; using no-op pg-cache metrics");

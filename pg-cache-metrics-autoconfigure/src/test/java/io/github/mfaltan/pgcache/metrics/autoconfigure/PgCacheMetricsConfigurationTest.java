@@ -1,8 +1,8 @@
 package io.github.mfaltan.pgcache.metrics.autoconfigure;
 
-import io.github.mfaltan.pgcache.metrics.MicrometerPgCacheMetricsFactory;
 import io.github.mfaltan.pgcache.metrics.NoOpPgCacheMetricsFactory;
 import io.github.mfaltan.pgcache.metrics.PgCacheMetricsFactory;
+import io.github.mfaltan.pgcache.metrics.PgCacheMetricsFactoryImpl;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -57,7 +57,7 @@ class PgCacheMetricsConfigurationTest {
     void uses_micrometer_factory_when_enabled_with_meter_registry() {
         contextRunner.withPropertyValues("pg-cache.metrics.enabled=true").withUserConfiguration(MeterRegistryConfiguration.class).run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context.getBean(PgCacheMetricsFactory.class)).isInstanceOf(MicrometerPgCacheMetricsFactory.class);
+            assertThat(context.getBean(PgCacheMetricsFactory.class)).isInstanceOf(PgCacheMetricsFactoryImpl.class);
         });
     }
 
@@ -65,7 +65,7 @@ class PgCacheMetricsConfigurationTest {
     void allows_custom_factory_when_enabled_with_meter_registry() {
         contextRunner.withPropertyValues("pg-cache.metrics.enabled=true").withUserConfiguration(MeterRegistryConfiguration.class, CustomMetricsFactoryConfiguration.class).run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context.getBean(PgCacheMetricsFactory.class)).isNotInstanceOf(MicrometerPgCacheMetricsFactory.class);
+            assertThat(context.getBean(PgCacheMetricsFactory.class)).isNotInstanceOf(PgCacheMetricsFactoryImpl.class);
         });
     }
 }
