@@ -4,6 +4,7 @@ import io.github.mfaltan.pgcache.common.PgCacheProperties;
 import io.github.mfaltan.pgcache.core.cache.PgCache;
 import io.github.mfaltan.pgcache.core.cache.PgCacheFactory;
 import io.github.mfaltan.pgcache.core.cache.PgCacheNoOp;
+import io.github.mfaltan.pgcache.metrics.PgCacheMetricsFactory;
 import io.github.mfaltan.pgcache.resilience.CacheResilience;
 import io.github.mfaltan.pgcache.resilience.CacheResilienceFactory;
 import org.junit.jupiter.api.AfterEach;
@@ -47,6 +48,8 @@ class PgCacheManagerTest {
     @Mock
     private CacheResilienceFactory cacheResilienceFactory;
     @Mock
+    private PgCacheMetricsFactory pgCacheMetricsFactory;
+    @Mock
     private PgCacheProperties properties;
     @Mock
     private PgCache cache1;
@@ -58,6 +61,7 @@ class PgCacheManagerTest {
         Mockito.verifyNoMoreInteractions(
                 pgCacheFactory,
                 cacheResilienceFactory,
+                pgCacheMetricsFactory,
                 properties,
                 cache1);
     }

@@ -15,6 +15,7 @@ import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerConfiguration;
 import io.github.mfaltan.pgcache.core.store.PgCacheStore;
 import io.github.mfaltan.pgcache.core.store.PgCacheStoreImpl;
 import io.github.mfaltan.pgcache.core.util.CurrentDateTimeProvider;
+import io.github.mfaltan.pgcache.metrics.PgCacheMetricsFactory;
 import io.github.mfaltan.pgcache.resilience.CacheResilienceFactory;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -70,16 +71,16 @@ public class CacheConfig {
         return new PgCacheFactoryImpl(pgCacheStore, cacheExecutorHolder, generalSerializer, serializerConfigurations, properties);
     }
 
-
     @Bean
     @ConditionalOnMissingBean
     PgCacheManager pgCacheManager(PgCacheFactory pgCacheFactory,
                                 CacheResilienceFactory cacheResilienceFactory,
+                                PgCacheMetricsFactory pgCacheMetricsFactory,
                                 PgCacheConfigurationProperties properties) {
 
         log.info(Constants.MARKER, "Initializing pg cache manager");
 
-        return new PgCacheManager(pgCacheFactory, cacheResilienceFactory, properties);
+        return new PgCacheManager(pgCacheFactory, cacheResilienceFactory, pgCacheMetricsFactory, properties);
     }
 
     @Bean

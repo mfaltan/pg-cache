@@ -24,6 +24,7 @@ becomes available.
 - Supports asynchronous cache writes and clears, plus scheduled expired-entry
   cleanup.
 - Offers an optional Resilience4j circuit-breaker integration.
+- Provides optional Micrometer metrics integration scaffolding.
 - Supports separate PostgreSQL data sources for reads, writes, and
   administrative operations.
 
@@ -251,6 +252,27 @@ The circuit-breaker dependencies are provided by the library modules rather
 than transitively imposed, so the no-op implementation remains active when
 Resilience4j is not on the application classpath.
 
+## Metrics integration
+
+The starter includes metrics auto-configuration and the Micrometer
+implementation module, but does not impose a Micrometer registry dependency on
+applications. Set `pg-cache.metrics.enabled` to `true` and add a Micrometer
+registry implementation (for example, `micrometer-registry-prometheus`) to use
+the Micrometer-backed factory when a `MeterRegistry` bean is available:
+
+```yaml
+pg-cache:
+  metrics:
+    enabled: true
+```
+
+Metrics are disabled by default. When disabled, pg-cache selects its no-op
+factory. When enabled without Micrometer on the classpath or without a
+`MeterRegistry` bean, it also falls back to the no-op factory. Applications can
+provide their own `PgCacheMetricsFactory` bean to override the enabled-mode
+default. At this stage the metrics interfaces do not define measurement
+methods, and pg-cache does not yet publish cache measurements.
+
 ## How storage works
 
 The library creates a partitioned parent table named by `pg-cache.table-name`.
@@ -284,13 +306,16 @@ at startup; do not derive configured cache names from user-controlled input.
 
 | Artifact | Purpose |
 | --- | --- |
-| `pg-cache-starter` | Spring Boot starter including core and resilience auto-configuration |
+| `pg-cache-starter` | Spring Boot starter including core, resilience, and metrics auto-configuration |
 | `pg-cache-core` | Cache manager, cache implementation, serializers, and store |
 | `pg-cache-core-autoconfigure` | Spring Boot core auto-configuration |
 | `pg-cache-common` | Shared configuration and types |
 | `pg-cache-resilience` | Resilience interfaces and no-op implementation |
 | `pg-cache-resilience-4j` | Resilience4j-backed implementation |
 | `pg-cache-resilience-autoconfigure` | Spring Boot Resilience4j auto-configuration |
+| `pg-cache-metrics` | Metrics interfaces and no-op implementation |
+| `pg-cache-metrics-micrometer` | Micrometer-backed metrics implementation |
+| `pg-cache-metrics-autoconfigure` | Spring Boot metrics auto-configuration |
 
 ### Example and performance-test applications
 

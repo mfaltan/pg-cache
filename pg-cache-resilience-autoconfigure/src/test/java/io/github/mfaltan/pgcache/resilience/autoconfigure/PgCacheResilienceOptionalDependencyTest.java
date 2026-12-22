@@ -4,6 +4,7 @@ import io.github.mfaltan.pgcache.core.cache.PgCacheFactory;
 import io.github.mfaltan.pgcache.core.config.CacheConfig;
 import io.github.mfaltan.pgcache.core.config.datasource.DataSourceHolder;
 import io.github.mfaltan.pgcache.core.store.PgCacheStore;
+import io.github.mfaltan.pgcache.metrics.PgCacheMetricsFactory;
 import io.github.mfaltan.pgcache.resilience.CacheResilienceFactory;
 import io.github.mfaltan.pgcache.resilience.NoOpCacheResilienceFactory;
 import io.github.mfaltan.pgcache.resilience.config.PgCacheResilienceEnabledConfiguration;
@@ -42,6 +43,11 @@ class PgCacheResilienceOptionalDependencyTest {
         @Bean
         PgCacheStore testPgCacheStore() {
             return mock(PgCacheStore.class);
+        }
+
+        @Bean
+        PgCacheMetricsFactory testPgCacheMetricsFactory() {
+            return mock(PgCacheMetricsFactory.class);
         }
 
         @Bean

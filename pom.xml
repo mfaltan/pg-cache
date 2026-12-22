@@ -17,10 +17,13 @@
         <module>pg-cache-common</module>
         <module>pg-cache-resilience</module>
         <module>pg-cache-resilience-4j</module>
+        <module>pg-cache-metrics</module>
+        <module>pg-cache-metrics-micrometer</module>
 
         <module>pg-cache-core</module>
         <module>pg-cache-core-autoconfigure</module>
         <module>pg-cache-resilience-autoconfigure</module>
+        <module>pg-cache-metrics-autoconfigure</module>
         <module>pg-cache-starter</module>
 
         <!-- examples -->
@@ -111,6 +114,25 @@
             <dependency>
                 <groupId>io.github.mfaltan</groupId>
                 <artifactId>pg-cache-resilience-autoconfigure</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- Metrics -->
+            <dependency>
+                <groupId>io.github.mfaltan</groupId>
+                <artifactId>pg-cache-metrics</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>io.github.mfaltan</groupId>
+                <artifactId>pg-cache-metrics-micrometer</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>io.github.mfaltan</groupId>
+                <artifactId>pg-cache-metrics-autoconfigure</artifactId>
                 <version>${project.version}</version>
             </dependency>
 
