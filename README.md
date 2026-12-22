@@ -270,8 +270,12 @@ Metrics are disabled by default. When disabled, pg-cache selects its no-op
 factory. When enabled without Micrometer on the classpath or without a
 `MeterRegistry` bean, it also falls back to the no-op factory. Applications can
 provide their own `PgCacheMetricsFactory` bean to override the enabled-mode
-default. The current hooks only log events at debug level; pg-cache does not yet
-publish counters or other measurements.
+default. The Micrometer implementation publishes the `pg.cache` counter with
+`cachename` and `event` tags. Event values are `hit`, `miss`, `evict`,
+`evictExpired`, `clear`, and `fail`.
+
+Eviction counters add the number of rows removed; the other counters increment
+once per event. Put operations are not currently instrumented.
 
 ## How storage works
 

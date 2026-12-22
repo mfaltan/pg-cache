@@ -30,7 +30,7 @@ public class ExternalClient {
         log.info(MARKER, "Getting new data for age [{}] and name [{}]", age, name);
         int count = ThreadLocalRandom.current().nextInt(1, 11);
 
-        return IntStream.range(0, count)
+        return (count == 0) ? null : IntStream.range(0, count)
                         .mapToObj(ExternalClient::getUuid)
                         .toList();
     }
