@@ -39,5 +39,15 @@
             <groupId>io.github.mfaltan</groupId>
             <artifactId>pg-cache-resilience-4j</artifactId>
         </dependency>
+
+        <dependency>
+            <groupId>io.github.mfaltan</groupId>
+            <artifactId>pg-cache-metrics-autoconfigure</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>io.github.mfaltan</groupId>
+            <artifactId>pg-cache-metrics-micrometer</artifactId>
+        </dependency>
     </dependencies>
 </project>

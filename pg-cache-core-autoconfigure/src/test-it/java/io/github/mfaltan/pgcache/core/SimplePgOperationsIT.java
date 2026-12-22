@@ -9,6 +9,7 @@ import io.github.mfaltan.pgcache.core.executor.PgCacheExecutorHolder;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheGeneralSerializerImpl;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerConfiguration;
 import io.github.mfaltan.pgcache.core.store.PgCacheStoreImpl;
+import io.github.mfaltan.pgcache.metrics.NoOpPgCacheMetricsFactory;
 import io.github.mfaltan.pgcache.resilience.NoOpCacheResilienceFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -97,10 +98,11 @@ class SimplePgOperationsIT {
         pgCacheProperties.setDefaultTtlSeconds(10);
         pgCacheProperties.getCaches().put("cache1", new PgCacheProperties.CacheProperties());
         var cacheResilienceFactory = new NoOpCacheResilienceFactory();
+        var pgCacheMetricsFactory = new NoOpPgCacheMetricsFactory();
         var executorHolder = new PgCacheExecutorHolder(pgCacheProperties.getAsync(), (s) -> (s));
         var serializerConfiguration = PgCacheSerializerConfiguration.builder().build();
         var cacheFactory = new PgCacheFactoryImpl(store, executorHolder, generalSerializer, serializerConfiguration, pgCacheProperties);
-        var cacheManager = new PgCacheManager(cacheFactory, cacheResilienceFactory, pgCacheProperties);
+        var cacheManager = new PgCacheManager(cacheFactory, cacheResilienceFactory, pgCacheMetricsFactory, pgCacheProperties);
         cacheManager.init();
 
         return cacheManager.getCache("cache1");

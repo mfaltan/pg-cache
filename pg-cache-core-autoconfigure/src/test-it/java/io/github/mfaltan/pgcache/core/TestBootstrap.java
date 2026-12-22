@@ -1,6 +1,8 @@
 package io.github.mfaltan.pgcache.core;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.mfaltan.pgcache.metrics.NoOpPgCacheMetricsFactory;
+import io.github.mfaltan.pgcache.metrics.PgCacheMetricsFactory;
 import io.github.mfaltan.pgcache.resilience.CacheResilienceFactory;
 import io.github.mfaltan.pgcache.resilience.NoOpCacheResilienceFactory;
 import org.springframework.boot.SpringBootConfiguration;
@@ -20,5 +22,10 @@ public class TestBootstrap {
     @Bean
     CacheResilienceFactory cacheResilienceFactory() {
         return new NoOpCacheResilienceFactory();
+    }
+
+    @Bean
+    PgCacheMetricsFactory pgCacheMetricsFactory() {
+        return new NoOpPgCacheMetricsFactory();
     }
 }

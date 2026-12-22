@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.mfaltan.pgcache.core.PgCacheManager;
 import io.github.mfaltan.pgcache.core.cache.PgCacheFactory;
 import io.github.mfaltan.pgcache.core.config.properties.PgCacheConfigurationProperties;
+import io.github.mfaltan.pgcache.metrics.PgCacheMetricsFactory;
 import io.github.mfaltan.pgcache.resilience.CacheResilienceFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -21,8 +22,9 @@ public class PgCacheConfig {
     @Primary
     PgCacheManager pgCacheManager(PgCacheFactory pgCacheFactory,
                                   CacheResilienceFactory cacheResilienceFactory,
+                                  PgCacheMetricsFactory pgCacheMetricsFactory,
                                   PgCacheConfigurationProperties properties) {
 
-        return new PgCacheManager(pgCacheFactory, cacheResilienceFactory, properties);
+        return new PgCacheManager(pgCacheFactory, cacheResilienceFactory, pgCacheMetricsFactory, properties);
     }
 }

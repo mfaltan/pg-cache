@@ -5,9 +5,17 @@ spring:
     username: pgcache-admin
     #password:
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+
 pg-cache:
   enabled: true
   resilience:
+    enabled: true
+  metrics:
     enabled: true
   custom-serializers: false # switch to true to test custom serializer
   table-name: cache_data1

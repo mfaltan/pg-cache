@@ -5,6 +5,7 @@ import io.github.mfaltan.pgcache.common.PgCacheProperties;
 import io.github.mfaltan.pgcache.core.cache.PgCache;
 import io.github.mfaltan.pgcache.core.cache.PgCacheFactory;
 import io.github.mfaltan.pgcache.core.cache.PgCacheNoOp;
+import io.github.mfaltan.pgcache.metrics.PgCacheMetricsFactory;
 import io.github.mfaltan.pgcache.resilience.CacheResilienceFactory;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.PostConstruct;
@@ -32,6 +33,7 @@ public class PgCacheManager implements CacheManager {
 
     private final PgCacheFactory pgCacheFactory;
     private final CacheResilienceFactory cacheResilienceFactory;
+    private final PgCacheMetricsFactory pgCacheMetricsFactory;
     private final PgCacheProperties properties;
 
     @Getter
