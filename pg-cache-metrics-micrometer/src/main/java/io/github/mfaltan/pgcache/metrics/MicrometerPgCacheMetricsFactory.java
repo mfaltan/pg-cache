@@ -11,6 +11,6 @@ public class MicrometerPgCacheMetricsFactory implements PgCacheMetricsFactory {
     /** {@inheritDoc} */
     @Override
     public PgCacheMetrics create(String cacheName) {
-        return new MicrometerPgCacheMetrics(meterRegistry);
+        return new MicrometerPgCacheMetrics(cacheName, meterRegistry);
     }
 }

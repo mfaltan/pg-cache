@@ -300,11 +300,13 @@ class PgCacheStoreImplTest {
         when(writeDataSource.getConnection()).thenReturn(connection);
         when(connection.prepareStatement(sql)).thenReturn(preparedStatement);
         when(timeProvider.now()).thenReturn(NOW);
+        when(preparedStatement.executeUpdate()).thenReturn(3);
 
         //WHEN
-        store.evictExpired(10, CACHE);
+        var actual = store.evictExpired(10, CACHE);
 
         //THEN
+        assertThat(actual).isEqualTo(3);
         verify(preparedStatement).setTimestamp(1, Timestamp.valueOf(NOW));
         verify(preparedStatement).setInt(2, 10);
         verify(preparedStatement).executeUpdate();
@@ -343,11 +345,13 @@ class PgCacheStoreImplTest {
 
         when(writeDataSource.getConnection()).thenReturn(connection);
         when(connection.prepareStatement(sql)).thenReturn(preparedStatement);
+        when(preparedStatement.executeUpdate()).thenReturn(2);
 
         //WHEN
-        store.remove(KEY, CACHE);
+        var actual = store.remove(KEY, CACHE);
 
         //THEN
+        assertThat(actual).isEqualTo(2);
         verify(preparedStatement).setString(1, CACHE);
         verify(preparedStatement).setLong(2, KEY);
         verify(preparedStatement).executeUpdate();

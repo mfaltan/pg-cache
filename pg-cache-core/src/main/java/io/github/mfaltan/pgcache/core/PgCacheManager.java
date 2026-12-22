@@ -5,6 +5,8 @@ import io.github.mfaltan.pgcache.common.PgCacheProperties;
 import io.github.mfaltan.pgcache.core.cache.PgCache;
 import io.github.mfaltan.pgcache.core.cache.PgCacheFactory;
 import io.github.mfaltan.pgcache.core.cache.PgCacheNoOp;
+import io.github.mfaltan.pgcache.metrics.NoOpPgCacheMetrics;
+import io.github.mfaltan.pgcache.metrics.PgCacheMetrics;
 import io.github.mfaltan.pgcache.metrics.PgCacheMetricsFactory;
 import io.github.mfaltan.pgcache.resilience.CacheResilienceFactory;
 import jakarta.annotation.Nonnull;
@@ -50,13 +52,27 @@ public class PgCacheManager implements CacheManager {
             }
 
             var cacheResilience = cacheResilienceFactory.create(name);
-            var cache = pgCacheFactory.createCache(name, cacheResilience);
+            var metrics = createMetrics(name);
+            var cache = pgCacheFactory.createCache(name, cacheResilience, metrics);
             if (cache == null || cache instanceof PgCacheNoOp) {
                 throw new IllegalStateException("Failed to initialize configured cache [" + name + "]");
             }
             tmpCaches.put(name, cache);
         });
         caches = Collections.unmodifiableMap(tmpCaches);
+    }
+
+    private PgCacheMetrics createMetrics(String cacheName) {
+        try {
+            var metrics = pgCacheMetricsFactory.create(cacheName);
+            if (metrics == null) {
+                throw new IllegalStateException("Metrics factory returned null");
+            }
+            return metrics;
+        } catch (RuntimeException e) {
+            log.warn(Constants.MARKER, "Failed to create metrics for cache [{}]; continuing with no-op metrics", cacheName, e);
+            return new NoOpPgCacheMetrics();
+        }
     }
 
     /**

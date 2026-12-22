@@ -4,6 +4,7 @@ import io.github.mfaltan.pgcache.common.PgCacheProperties;
 import io.github.mfaltan.pgcache.core.cache.PgCache;
 import io.github.mfaltan.pgcache.core.cache.PgCacheFactory;
 import io.github.mfaltan.pgcache.core.cache.PgCacheNoOp;
+import io.github.mfaltan.pgcache.metrics.PgCacheMetrics;
 import io.github.mfaltan.pgcache.metrics.PgCacheMetricsFactory;
 import io.github.mfaltan.pgcache.resilience.CacheResilience;
 import io.github.mfaltan.pgcache.resilience.CacheResilienceFactory;
@@ -28,6 +29,8 @@ import static io.github.mfaltan.pgcache.core.cache.PgCacheNoOp.Type.TEMPORARILY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -50,6 +53,8 @@ class PgCacheManagerTest {
     @Mock
     private PgCacheMetricsFactory pgCacheMetricsFactory;
     @Mock
+    private PgCacheMetrics pgCacheMetrics;
+    @Mock
     private PgCacheProperties properties;
     @Mock
     private PgCache cache1;
@@ -62,6 +67,7 @@ class PgCacheManagerTest {
                 pgCacheFactory,
                 cacheResilienceFactory,
                 pgCacheMetricsFactory,
+                pgCacheMetrics,
                 properties,
                 cache1);
     }
@@ -112,7 +118,8 @@ class PgCacheManagerTest {
                 CACHE_NAME_1, enabledCacheProperties,
                 "disabledCache", disabledCacheProperties));
         when(cacheResilienceFactory.create(CACHE_NAME_1)).thenReturn(cacheResilience);
-        when(pgCacheFactory.createCache(CACHE_NAME_1, cacheResilience)).thenReturn(cache1);
+        when(pgCacheMetricsFactory.create(CACHE_NAME_1)).thenReturn(pgCacheMetrics);
+        when(pgCacheFactory.createCache(CACHE_NAME_1, cacheResilience, pgCacheMetrics)).thenReturn(cache1);
 
         //WHEN
         cacheManager.init();
@@ -123,7 +130,26 @@ class PgCacheManagerTest {
                 "disabledCache", new PgCacheNoOp("disabledCache", PERMANENTLY)));
         verify(properties).getCaches();
         verify(cacheResilienceFactory).create(CACHE_NAME_1);
-        verify(pgCacheFactory).createCache(CACHE_NAME_1, cacheResilience);
+        verify(pgCacheMetricsFactory).create(CACHE_NAME_1);
+        verify(pgCacheFactory).createCache(CACHE_NAME_1, cacheResilience, pgCacheMetrics);
+    }
+
+    @Test
+    void should_continue_when_metrics_factory_fails() {
+        when(properties.getCaches()).thenReturn(Map.of(CACHE_NAME_1, new PgCacheProperties.CacheProperties()));
+        when(cacheResilienceFactory.create(CACHE_NAME_1)).thenReturn(cacheResilience);
+        when(pgCacheMetricsFactory.create(CACHE_NAME_1)).thenThrow(new IllegalStateException("metrics unavailable"));
+        when(pgCacheFactory.createCache(
+                eq(CACHE_NAME_1),
+                eq(cacheResilience),
+                any())).thenReturn(cache1);
+
+        assertThatCode(cacheManager::init).doesNotThrowAnyException();
+
+        verify(pgCacheFactory).createCache(
+                eq(CACHE_NAME_1),
+                eq(cacheResilience),
+                any());
     }
 
     @Test
@@ -131,15 +157,17 @@ class PgCacheManagerTest {
         //GIVEN
         when(properties.getCaches()).thenReturn(Map.of(CACHE_NAME_1, new PgCacheProperties.CacheProperties()));
         when(cacheResilienceFactory.create(CACHE_NAME_1)).thenReturn(cacheResilience);
+        when(pgCacheMetricsFactory.create(CACHE_NAME_1)).thenReturn(pgCacheMetrics);
         var exception = new IllegalStateException("database unavailable");
-        when(pgCacheFactory.createCache(CACHE_NAME_1, cacheResilience)).thenThrow(exception);
+        when(pgCacheFactory.createCache(CACHE_NAME_1, cacheResilience, pgCacheMetrics)).thenThrow(exception);
 
         //WHEN + THEN
         assertThatThrownBy(() -> cacheManager.init()).isSameAs(exception);
         assertThat(cacheManager.getCaches()).isNull();
         verify(properties).getCaches();
         verify(cacheResilienceFactory).create(CACHE_NAME_1);
-        verify(pgCacheFactory).createCache(CACHE_NAME_1, cacheResilience);
+        verify(pgCacheMetricsFactory).create(CACHE_NAME_1);
+        verify(pgCacheFactory).createCache(CACHE_NAME_1, cacheResilience, pgCacheMetrics);
     }
 
     @Test

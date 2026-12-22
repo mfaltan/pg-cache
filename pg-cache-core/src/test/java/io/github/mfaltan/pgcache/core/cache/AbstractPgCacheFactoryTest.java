@@ -7,6 +7,7 @@ import io.github.mfaltan.pgcache.core.serializer.PgCacheGeneralSerializer;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerConfiguration;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerPair;
 import io.github.mfaltan.pgcache.core.store.PgCacheStore;
+import io.github.mfaltan.pgcache.metrics.PgCacheMetrics;
 import io.github.mfaltan.pgcache.resilience.CacheResilience;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -43,6 +44,8 @@ abstract class AbstractPgCacheFactoryTest {
     @Mock
     private CacheResilience cacheResilience;
     @Mock
+    private PgCacheMetrics metrics;
+    @Mock
     private CacheProperties cacheProperties;
     @Mock
     private PgCacheSerializerPair cacheSerializerPair;
@@ -55,7 +58,7 @@ abstract class AbstractPgCacheFactoryTest {
         doReturn(true).when(spiedFactory).isCacheDisabled(CACHE_NAME);
 
         //WHEN
-        var actual = spiedFactory.createCache(CACHE_NAME, cacheResilience);
+        var actual = spiedFactory.createCache(CACHE_NAME, cacheResilience, metrics);
 
         //THEN
         verifyNoInteractions(cacheResilience, store);
@@ -66,12 +69,12 @@ abstract class AbstractPgCacheFactoryTest {
     void should_return_real_cache() {
         //GIVEN
         var spiedFactory = spy(factory);
-        var expected = createExpectedCache(CACHE_NAME, store, executorHolder, cacheResilience, generalSerializer, cacheSerializerPair, properties);
+        var expected = createExpectedCache(CACHE_NAME, store, executorHolder, cacheResilience, metrics, generalSerializer, cacheSerializerPair, properties);
         doReturn(false).when(spiedFactory).isCacheDisabled(CACHE_NAME);
         doReturn(cacheSerializerPair).when(spiedFactory).getSerializerConfiguration(CACHE_NAME);
 
         //WHEN
-        var actual = spiedFactory.createCache(CACHE_NAME, cacheResilience);
+        var actual = spiedFactory.createCache(CACHE_NAME, cacheResilience, metrics);
 
         //THEN
         verifyNoInteractions(cacheResilience);
@@ -133,6 +136,7 @@ abstract class AbstractPgCacheFactoryTest {
                                              PgCacheStore store,
                                              CacheExecutorHolder cacheExecutorHolder,
                                              CacheResilience cacheResilience,
+                                             PgCacheMetrics metrics,
                                              PgCacheGeneralSerializer generalSerializer,
                                              PgCacheSerializerPair cacheSerializerPair,
                                              PgCacheProperties properties);
