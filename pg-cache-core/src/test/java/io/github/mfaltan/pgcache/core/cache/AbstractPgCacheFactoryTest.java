@@ -3,9 +3,10 @@ package io.github.mfaltan.pgcache.core.cache;
 import io.github.mfaltan.pgcache.common.PgCacheProperties;
 import io.github.mfaltan.pgcache.common.PgCacheProperties.CacheProperties;
 import io.github.mfaltan.pgcache.core.executor.CacheExecutorHolder;
-import io.github.mfaltan.pgcache.core.serializer.PgCacheGeneralSerializer;
+import io.github.mfaltan.pgcache.core.serializer.PgCacheKeySerializer;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerConfiguration;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerPair;
+import io.github.mfaltan.pgcache.core.serializer.PgCacheValueSerializer;
 import io.github.mfaltan.pgcache.core.store.PgCacheStore;
 import io.github.mfaltan.pgcache.metrics.PgCacheMetrics;
 import io.github.mfaltan.pgcache.resilience.CacheResilience;
@@ -36,7 +37,9 @@ abstract class AbstractPgCacheFactoryTest {
     @Mock
     protected CacheExecutorHolder executorHolder;
     @Mock
-    protected PgCacheGeneralSerializer generalSerializer;
+    protected PgCacheKeySerializer defaultKeySerializer;
+    @Mock
+    private PgCacheKeySerializer customKeySerializer;
     @Mock
     protected PgCacheSerializerConfiguration serializerConfiguration;
     @Mock
@@ -49,6 +52,8 @@ abstract class AbstractPgCacheFactoryTest {
     private CacheProperties cacheProperties;
     @Mock
     private PgCacheSerializerPair cacheSerializerPair;
+    @Mock
+    private PgCacheValueSerializer<?> valueSerializer;
 
     @Test
     void should_return_no_op_cache() {
@@ -69,7 +74,10 @@ abstract class AbstractPgCacheFactoryTest {
     void should_return_real_cache() {
         //GIVEN
         var spiedFactory = spy(factory);
-        var expected = createExpectedCache(CACHE_NAME, store, executorHolder, cacheResilience, metrics, generalSerializer, cacheSerializerPair, properties);
+        var expected = createExpectedCache(CACHE_NAME, store, executorHolder, cacheResilience, metrics,
+                                           defaultKeySerializer, valueSerializer, properties);
+        doReturn(null).when(cacheSerializerPair).keySerializer();
+        doReturn(valueSerializer).when(cacheSerializerPair).valueSerializer();
         doReturn(false).when(spiedFactory).isCacheDisabled(CACHE_NAME);
         doReturn(cacheSerializerPair).when(spiedFactory).getSerializerConfiguration(CACHE_NAME);
 
@@ -78,6 +86,22 @@ abstract class AbstractPgCacheFactoryTest {
 
         //THEN
         verifyNoInteractions(cacheResilience);
+        assertThat(actual).isEqualTo(expected);
+        verify(store).initCache(CACHE_NAME);
+    }
+
+    @Test
+    void should_prefer_configured_key_serializer() {
+        var spiedFactory = spy(factory);
+        var expected = createExpectedCache(CACHE_NAME, store, executorHolder, cacheResilience, metrics,
+                                           customKeySerializer, valueSerializer, properties);
+        doReturn(false).when(spiedFactory).isCacheDisabled(CACHE_NAME);
+        doReturn(cacheSerializerPair).when(spiedFactory).getSerializerConfiguration(CACHE_NAME);
+        doReturn(customKeySerializer).when(cacheSerializerPair).keySerializer();
+        doReturn(valueSerializer).when(cacheSerializerPair).valueSerializer();
+
+        var actual = spiedFactory.createCache(CACHE_NAME, cacheResilience, metrics);
+
         assertThat(actual).isEqualTo(expected);
         verify(store).initCache(CACHE_NAME);
     }
@@ -108,21 +132,8 @@ abstract class AbstractPgCacheFactoryTest {
     }
 
     @Test
-    void should_return_null_serializer_pair() {
-        //GIVEN
-        when(properties.isCustomSerializers()).thenReturn(false);
-
-        //WHEN
-        var actual = factory.getSerializerConfiguration(CACHE_NAME);
-
-        //THEN
-        assertThat(actual).isNull();
-    }
-
-    @Test
     void should_return_serializer_pair() {
         //GIVEN
-        when(properties.isCustomSerializers()).thenReturn(true);
         when(serializerConfiguration.getSerializerPair(CACHE_NAME)).thenReturn(cacheSerializerPair);
 
         //WHEN
@@ -137,7 +148,7 @@ abstract class AbstractPgCacheFactoryTest {
                                              CacheExecutorHolder cacheExecutorHolder,
                                              CacheResilience cacheResilience,
                                              PgCacheMetrics metrics,
-                                             PgCacheGeneralSerializer generalSerializer,
-                                             PgCacheSerializerPair cacheSerializerPair,
+                                             PgCacheKeySerializer keySerializer,
+                                             PgCacheValueSerializer<?> valueSerializer,
                                              PgCacheProperties properties);
 }

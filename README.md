@@ -19,8 +19,7 @@ becomes available.
   stores serialized keys, values, and expiration timestamps.
 - Supports a default TTL and per-cache TTL overrides.
 - Can disable individual caches or the integration as a whole.
-- Uses Jackson serialization by default, with an option to provide cache-specific
-  key and value serializers.
+- Uses a configured key serializer and a typed value serializer for each cache.
 - Supports asynchronous cache writes and clears, plus scheduled expired-entry
   cleanup.
 - Offers an optional Resilience4j circuit-breaker integration.
@@ -167,27 +166,29 @@ selects the PostgreSQL partition and its configuration.
 
 ## Serialization
 
-By default, `pg-cache` uses the application's Jackson `ObjectMapper` to
-serialize keys and values. Its cache interceptor retains the method return type
-for deserialization.
-
-To supply custom serializers, set `pg-cache.custom-serializers` to `true` and
-provide a `PgCacheSerializerConfiguration` bean. Each configuration pairs a key
-serializer and value serializer; a `null` cache name registers the default pair:
+Configure value serialization for every enabled cache by providing a
+`PgCacheSerializerConfiguration` bean. The generic `PgCacheValueSerializer<T>`
+owns the type information it needs to deserialize that cache's values; cache
+keys are serialized separately by `PgCacheKeySerializer`. A cache can supply a
+custom key serializer, or omit it to use the overridable Jackson-based
+`PgCacheKeySerializerDefault` bean:
 
 ```java
 @Bean
 PgCacheSerializerConfiguration pgCacheSerializerConfiguration() {
     return PgCacheSerializerConfiguration.builder()
-        .serializerConfiguration(null, defaultKeySerializer, defaultValueSerializer)
-        .serializerConfiguration("products", productKeySerializer, productSerializer)
+        .serializerConfiguration("products", productKeySerializer, productValueSerializer)
+        .serializerConfiguration("reports", reportValueSerializer)
         .build();
 }
 ```
 
-Implement `PgCacheSerializer<T>` for each serializer. When custom serialization
-is enabled, configure a serializer pair for every cache you use, or a default
-pair to use as a fallback.
+Implement `PgCacheKeySerializer` only when the default key serialization is
+not suitable, and implement `PgCacheValueSerializer<T>` for each cache's value
+type. For example, a list-valued cache can use a
+`PgCacheValueSerializer<List<Product>>` whose Jackson `TypeReference` retains
+the full generic element type. Startup fails if an enabled cache has no pair
+configured.
 
 ## TTL, cleanup, and asynchronous operations
 

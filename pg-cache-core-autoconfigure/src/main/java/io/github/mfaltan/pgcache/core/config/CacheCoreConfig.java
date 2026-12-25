@@ -8,6 +8,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @Configuration(proxyBeanMethods = false)
 @EnableCaching
 @EnableScheduling
-@Import({CacheConfig.class, CacheGeneralSerializerConfig.class, CacheDataSourceConfig.class})
+@Import({CacheConfig.class, CacheDataSourceConfig.class})
 public class CacheCoreConfig {
 }

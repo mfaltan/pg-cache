@@ -1,5 +1,6 @@
 package io.github.mfaltan.pgcache.core.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.mfaltan.pgcache.common.Constants;
 import io.github.mfaltan.pgcache.core.PgCacheManager;
 import io.github.mfaltan.pgcache.core.cache.PgCacheFactory;
@@ -9,8 +10,8 @@ import io.github.mfaltan.pgcache.core.config.properties.PgCacheConfigurationProp
 import io.github.mfaltan.pgcache.core.executor.CacheExecutorHolder;
 import io.github.mfaltan.pgcache.core.executor.PgCacheExecutorHolder;
 import io.github.mfaltan.pgcache.core.executor.PgCacheTaskDecorator;
-import io.github.mfaltan.pgcache.core.serializer.PgCacheGeneralSerializer;
-import io.github.mfaltan.pgcache.core.serializer.PgCacheGeneralSerializerNoOp;
+import io.github.mfaltan.pgcache.core.serializer.PgCacheKeySerializer;
+import io.github.mfaltan.pgcache.core.serializer.PgCacheKeySerializerDefault;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerConfiguration;
 import io.github.mfaltan.pgcache.core.store.PgCacheStore;
 import io.github.mfaltan.pgcache.core.store.PgCacheStoreImpl;
@@ -20,7 +21,6 @@ import io.github.mfaltan.pgcache.resilience.CacheResilienceFactory;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -39,8 +39,6 @@ public class CacheConfig {
         log.info(Constants.MARKER, "Initializing pg cache default time provider");
         return LocalDateTime::now;
     }
-
-
 
     @Bean
     @ConditionalOnMissingBean
@@ -62,21 +60,28 @@ public class CacheConfig {
     }
 
     @Bean
+    @ConditionalOnMissingBean(PgCacheKeySerializer.class)
+    PgCacheKeySerializer pgCacheKeySerializerDefault(ObjectMapper objectMapper) {
+        return new PgCacheKeySerializerDefault(objectMapper);
+    }
+
+    @Bean
     @ConditionalOnMissingBean
     PgCacheFactory pgCacheFactory(CacheExecutorHolder cacheExecutorHolder,
                                   PgCacheStore pgCacheStore,
-                                  PgCacheGeneralSerializer generalSerializer,
+                                  PgCacheKeySerializer pgCacheKeySerializerDefault,
                                   PgCacheSerializerConfiguration serializerConfigurations,
                                   PgCacheConfigurationProperties properties) {
-        return new PgCacheFactoryImpl(pgCacheStore, cacheExecutorHolder, generalSerializer, serializerConfigurations, properties);
+        return new PgCacheFactoryImpl(pgCacheStore, cacheExecutorHolder, pgCacheKeySerializerDefault,
+                                      serializerConfigurations, properties);
     }
 
     @Bean
     @ConditionalOnMissingBean
     PgCacheManager pgCacheManager(PgCacheFactory pgCacheFactory,
-                                CacheResilienceFactory cacheResilienceFactory,
-                                PgCacheMetricsFactory pgCacheMetricsFactory,
-                                PgCacheConfigurationProperties properties) {
+                                  CacheResilienceFactory cacheResilienceFactory,
+                                  PgCacheMetricsFactory pgCacheMetricsFactory,
+                                  PgCacheConfigurationProperties properties) {
 
         log.info(Constants.MARKER, "Initializing pg cache manager");
 
@@ -96,16 +101,5 @@ public class CacheConfig {
                                        @Qualifier("pgCacheTaskDecorator") TaskDecorator taskDecorator) {
         log.info(Constants.MARKER, "Initializing pg cache executor holder");
         return new PgCacheExecutorHolder(properties.getAsync(), taskDecorator);
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
-    @ConditionalOnProperty(
-            prefix = "pg-cache",
-            name = "custom-serializers",
-            havingValue = "true"
-    )
-    PgCacheGeneralSerializer pgCacheGeneralSerializer() {
-        return new PgCacheGeneralSerializerNoOp();
     }
 }

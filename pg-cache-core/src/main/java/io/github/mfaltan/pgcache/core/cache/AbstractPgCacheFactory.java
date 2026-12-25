@@ -3,14 +3,14 @@ package io.github.mfaltan.pgcache.core.cache;
 import io.github.mfaltan.pgcache.common.Constants;
 import io.github.mfaltan.pgcache.common.PgCacheProperties;
 import io.github.mfaltan.pgcache.core.executor.CacheExecutorHolder;
-import io.github.mfaltan.pgcache.core.serializer.PgCacheGeneralSerializer;
+import io.github.mfaltan.pgcache.core.serializer.PgCacheKeySerializer;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerConfiguration;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerPair;
+import io.github.mfaltan.pgcache.core.serializer.PgCacheValueSerializer;
 import io.github.mfaltan.pgcache.core.store.PgCacheStore;
 import io.github.mfaltan.pgcache.metrics.PgCacheMetrics;
 import io.github.mfaltan.pgcache.resilience.CacheResilience;
 import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -23,7 +23,7 @@ public abstract class AbstractPgCacheFactory {
 
     private final PgCacheStore store;
     private final CacheExecutorHolder executorHolder;
-    private final PgCacheGeneralSerializer generalSerializer;
+    private final PgCacheKeySerializer defaultKeySerializer;
     private final PgCacheSerializerConfiguration serializerConfiguration;
     private final PgCacheProperties properties;
 
@@ -44,7 +44,11 @@ public abstract class AbstractPgCacheFactory {
             log.debug(Constants.MARKER, "Creating new cache [{}]", name);
             var cacheSerializerPair = getSerializerConfiguration(name);
             store.initCache(name);
-            return createCache(name, store, executorHolder, cacheResilience, metrics, generalSerializer, cacheSerializerPair, properties);
+            var keySerializer = cacheSerializerPair.keySerializer() != null
+                    ? cacheSerializerPair.keySerializer()
+                    : defaultKeySerializer;
+            return createCache(name, store, executorHolder, cacheResilience, metrics, keySerializer,
+                               cacheSerializerPair.valueSerializer(), properties);
         }
     }
 
@@ -56,8 +60,8 @@ public abstract class AbstractPgCacheFactory {
      * @param cacheExecutorHolder executors used for asynchronous operations
      * @param cacheResilience resilience strategy
      * @param metrics per-cache metrics instance
-     * @param generalSerializer default serializer
-     * @param cacheSerializerPair configured custom serializers, if any
+     * @param keySerializer serializer for cache keys
+     * @param valueSerializer serializer for cache values
      * @param properties cache configuration
      * @return the concrete cache
      */
@@ -66,8 +70,8 @@ public abstract class AbstractPgCacheFactory {
                                            CacheExecutorHolder cacheExecutorHolder,
                                            CacheResilience cacheResilience,
                                            PgCacheMetrics metrics,
-                                           PgCacheGeneralSerializer generalSerializer,
-                                           PgCacheSerializerPair cacheSerializerPair,
+                                           PgCacheKeySerializer keySerializer,
+                                           PgCacheValueSerializer<?> valueSerializer,
                                            PgCacheProperties properties);
 
     /**
@@ -87,16 +91,12 @@ public abstract class AbstractPgCacheFactory {
     }
 
     /**
-     * Resolves the custom serializers configured for the named cache.
+     * Resolves the serializers configured for the named cache.
      *
      * @param name cache name
-     * @return the configured serializers, or {@code null} when custom serializers are disabled
+     * @return the configured serializers
      */
-    protected @Nullable PgCacheSerializerPair getSerializerConfiguration(String name) {
-        if (!properties.isCustomSerializers()) {
-            return null;
-        } else {
-            return serializerConfiguration.getSerializerPair(name);
-        }
+    protected PgCacheSerializerPair getSerializerConfiguration(String name) {
+        return serializerConfiguration.getSerializerPair(name);
     }
 }

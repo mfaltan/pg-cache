@@ -7,12 +7,9 @@ import io.github.mfaltan.pgcache.common.PgCacheProperties;
 import io.github.mfaltan.pgcache.common.PgCacheProperties.CacheProperties;
 import io.github.mfaltan.pgcache.core.cache.PgCacheNoOp.Type;
 import io.github.mfaltan.pgcache.core.domain.CacheEntry;
-import io.github.mfaltan.pgcache.core.domain.KeyEntry;
-import io.github.mfaltan.pgcache.core.exception.PgCacheKeyException;
 import io.github.mfaltan.pgcache.core.executor.CacheExecutorHolder;
-import io.github.mfaltan.pgcache.core.serializer.PgCacheGeneralSerializer;
-import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializer;
-import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerPair;
+import io.github.mfaltan.pgcache.core.serializer.PgCacheKeySerializer;
+import io.github.mfaltan.pgcache.core.serializer.PgCacheValueSerializer;
 import io.github.mfaltan.pgcache.core.store.PgCacheStore;
 import io.github.mfaltan.pgcache.metrics.PgCacheMetrics;
 import io.github.mfaltan.pgcache.resilience.CacheResilience;
@@ -76,18 +73,14 @@ class PgCacheImplTest {
     @Mock
     private PgCacheMetrics metrics;
     @Mock
-    private PgCacheGeneralSerializer generalSerializer;
+    private PgCacheKeySerializer keySerializer;
     @Mock
-    private PgCacheSerializer keySerializer, valueSerializer;
-    @Mock
-    private PgCacheSerializerPair serializerPair;
+    private PgCacheValueSerializer<String> valueSerializer;
     @Mock
     private PgCacheProperties properties;
     @Mock
     private CacheProperties cacheProperties;
 
-    @Mock
-    private KeyEntry keyEntry;
     @Mock
     private PgCacheNoOp cacheNoOp;
     @Mock
@@ -113,7 +106,7 @@ class PgCacheImplTest {
         when(properties.getAsyncGetTimeout()).thenReturn(ASYNC_GET_TIMEOUT);
         when(properties.getAsyncGetWithLoaderTimeout()).thenReturn(ASYNC_GET_LOADER_TIMEOUT);
 
-        cache = new PgCacheImpl(CACHE_NAME, store, executorHolder, cacheResilience, metrics, generalSerializer, serializerPair, properties);
+        cache = new PgCacheImpl(CACHE_NAME, store, executorHolder, cacheResilience, metrics, keySerializer, valueSerializer, properties);
     }
 
     @AfterEach
@@ -122,17 +115,14 @@ class PgCacheImplTest {
                 store,
                 executorHolder,
                 cacheResilience,
-                generalSerializer,
                 keySerializer, valueSerializer,
                 properties,
                 cacheProperties,
-                keyEntry,
                 cacheNoOp,
                 vw1, vw2,
                 valueLoader,
                 executor,
                 rawKey,
-                serializerPair,
                 hashFunction,
                 hashCode,
                 cacheEntry
@@ -161,9 +151,8 @@ class PgCacheImplTest {
     void should_return_value_wrapper() {
         //GIVEN
         var spiedCache = spy(cache);
-        doReturn(keyEntry).when(spiedCache).keyToKeyEntry(KEY);
         doReturn(cacheNoOp).when(spiedCache).getCacheNoOp();
-        doReturn(vw1).when(spiedCache).getInternal(keyEntry);
+        doReturn(vw1).when(spiedCache).getInternal(KEY);
 
         stubCacheResilienceGet();
 
@@ -179,9 +168,8 @@ class PgCacheImplTest {
     void should_return_value_when_type_provided() {
         //GIVEN
         var spiedCache = spy(cache);
-        doReturn(keyEntry).when(spiedCache).keyToKeyEntry(KEY);
         doReturn(cacheNoOp).when(spiedCache).getCacheNoOp();
-        doReturn(VALUE_1).when(spiedCache).getInternal(keyEntry, CLASS_TYPE);
+        doReturn(VALUE_1).when(spiedCache).getInternal(KEY, CLASS_TYPE);
 
         stubCacheResilienceGet();
 
@@ -241,9 +229,8 @@ class PgCacheImplTest {
     void should_put_value() {
         //GIVEN
         var spiedCache = spy(cache);
-        doReturn(keyEntry).when(spiedCache).keyToKeyEntry(KEY);
         doReturn(cacheNoOp).when(spiedCache).getCacheNoOp();
-        doNothing().when(spiedCache).putInternal(keyEntry, VALUE_1);
+        doNothing().when(spiedCache).putInternal(KEY, VALUE_1);
         when(executorHolder.getWriteExecutor()).thenReturn(executor);
 
         stubCacheResilienceRun();
@@ -259,7 +246,6 @@ class PgCacheImplTest {
     @Test
     void should_ignore_rejected_put() {
         var spiedCache = spy(cache);
-        doReturn(keyEntry).when(spiedCache).keyToKeyEntry(KEY);
         when(executorHolder.getWriteExecutor()).thenReturn(executor);
         doThrow(new IllegalStateException("metrics unavailable")).when(metrics).fail();
         rejectExecutor();
@@ -275,9 +261,8 @@ class PgCacheImplTest {
     void should_evict_key() {
         //GIVEN
         var spiedCache = spy(cache);
-        doReturn(keyEntry).when(spiedCache).keyToKeyEntry(KEY);
         doReturn(cacheNoOp).when(spiedCache).getCacheNoOp();
-        doNothing().when(spiedCache).evictInternal(keyEntry);
+        doNothing().when(spiedCache).evictInternal(KEY);
         when(executorHolder.getWriteExecutor()).thenReturn(executor);
 
         stubCacheResilienceRun();
@@ -293,7 +278,6 @@ class PgCacheImplTest {
     @Test
     void should_ignore_rejected_evict() {
         var spiedCache = spy(cache);
-        doReturn(keyEntry).when(spiedCache).keyToKeyEntry(KEY);
         when(executorHolder.getWriteExecutor()).thenReturn(executor);
         rejectExecutor();
 
@@ -413,12 +397,9 @@ class PgCacheImplTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void should_return_correct_cached_value_internal() {
         //GIVEN
-        when(keyEntry.rawKey()).thenReturn(rawKey);
-        doReturn(keySerializer).when(serializerPair).keySerializer();
-        when(keySerializer.serializeValue(rawKey)).thenReturn(KEY_BYTES);
+        when(keySerializer.serializeKey(rawKey)).thenReturn(KEY_BYTES);
 
         //WHEN
         try (MockedStatic<Hashing> hashing = mockStatic(Hashing.class)) {
@@ -427,13 +408,11 @@ class PgCacheImplTest {
             when(hashCode.asLong()).thenReturn(KEY_LONG);
             when(store.get(KEY_LONG, CACHE_NAME)).thenReturn(cacheEntry);
             when(cacheEntry.value()).thenReturn(KEY_BYTES);
-            when(keyEntry.type()).thenReturn(String.class);
-            doReturn(valueSerializer).when(serializerPair).valueSerializer();
             when(valueSerializer.deserialize(KEY_BYTES)).thenReturn(VALUE_1);
             when(cacheEntry.normalizedKey()).thenReturn(KEY_BYTES);
             doThrow(new IllegalStateException("metrics unavailable")).when(metrics).hit();
 
-            var actual = cache.getInternal(keyEntry);
+            var actual = cache.getInternal(rawKey);
 
             //THEN returns wrapper with correct value
             assertThat(actual).isNotNull();
@@ -443,12 +422,9 @@ class PgCacheImplTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void should_return_correct_null_internal() {
         //GIVEN
-        when(keyEntry.rawKey()).thenReturn(rawKey);
-        doReturn(keySerializer).when(serializerPair).keySerializer();
-        when(keySerializer.serializeValue(rawKey)).thenReturn(KEY_BYTES);
+        when(keySerializer.serializeKey(rawKey)).thenReturn(KEY_BYTES);
 
         //WHEN
         try (MockedStatic<Hashing> hashing = mockStatic(Hashing.class)) {
@@ -457,7 +433,7 @@ class PgCacheImplTest {
             when(hashCode.asLong()).thenReturn(KEY_LONG);
             when(store.get(KEY_LONG, CACHE_NAME)).thenReturn(null);
 
-            var actual = cache.getInternal(keyEntry);
+            var actual = cache.getInternal(rawKey);
 
             //THEN return null wrapper, because nothing was cached
             assertThat(actual).isNull();
@@ -466,12 +442,9 @@ class PgCacheImplTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void should_return_correct_cached_null_internal() {
         //GIVEN
-        when(keyEntry.rawKey()).thenReturn(rawKey);
-        doReturn(keySerializer).when(serializerPair).keySerializer();
-        when(keySerializer.serializeValue(rawKey)).thenReturn(KEY_BYTES);
+        when(keySerializer.serializeKey(rawKey)).thenReturn(KEY_BYTES);
 
         //WHEN
         try (MockedStatic<Hashing> hashing = mockStatic(Hashing.class)) {
@@ -482,7 +455,7 @@ class PgCacheImplTest {
             when(cacheEntry.value()).thenReturn(null);
             when(cacheEntry.normalizedKey()).thenReturn(KEY_BYTES);
 
-            var actual = cache.getInternal(keyEntry);
+            var actual = cache.getInternal(rawKey);
 
             //THEN returns not null wrapper, but value of the wrapper is null, because null was cached
             assertThat(actual).isNotNull();
@@ -491,12 +464,9 @@ class PgCacheImplTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void should_return_incorrect_null_internal() {
         //GIVEN
-        when(keyEntry.rawKey()).thenReturn(rawKey);
-        doReturn(keySerializer).when(serializerPair).keySerializer();
-        when(keySerializer.serializeValue(rawKey)).thenReturn(KEY_BYTES);
+        when(keySerializer.serializeKey(rawKey)).thenReturn(KEY_BYTES);
 
         //WHEN
         try (MockedStatic<Hashing> hashing = mockStatic(Hashing.class)) {
@@ -506,7 +476,7 @@ class PgCacheImplTest {
             when(store.get(KEY_LONG, CACHE_NAME)).thenReturn(cacheEntry);
             when(cacheEntry.normalizedKey()).thenReturn(null);
 
-            var actual = cache.getInternal(keyEntry);
+            var actual = cache.getInternal(rawKey);
 
             //THEN returns null wrapper, because cached key is different from requested, despite their hashes are the same
             assertThat(actual).isNull();
@@ -518,12 +488,12 @@ class PgCacheImplTest {
     void should_return_correct_cached_value_internal_typed() {
         //GIVEN
         var spiedCache = spy(cache);
-        doReturn(cacheEntry).when(spiedCache).getCacheEntry(keyEntry);
+        doReturn(cacheEntry).when(spiedCache).getCacheEntry(KEY);
         when(cacheEntry.value()).thenReturn(KEY_BYTES);
-        doReturn(VALUE_1).when(spiedCache).deserializeValue(KEY_BYTES, String.class);
+        doReturn(VALUE_1).when(spiedCache).deserializeValue(KEY_BYTES);
 
         //WHEN
-        var actual = spiedCache.getInternal(keyEntry, String.class);
+        var actual = spiedCache.getInternal(KEY, String.class);
 
         //THEN returns value (not wrapper) with correct value
         assertThat(actual).isEqualTo(VALUE_1);
@@ -534,25 +504,23 @@ class PgCacheImplTest {
     void should_return_correct_null_value_internal_typed(boolean foundNull) {
         //GIVEN
         var spiedCache = spy(cache);
-        doReturn(foundNull ? cacheEntry : null).when(spiedCache).getCacheEntry(keyEntry);
+        doReturn(foundNull ? cacheEntry : null).when(spiedCache).getCacheEntry(KEY);
         if (foundNull) {
             when(cacheEntry.value()).thenReturn(null);
         }
         //WHEN
-        var actual = spiedCache.getInternal(keyEntry, String.class);
+        var actual = spiedCache.getInternal(KEY, String.class);
 
         //THEN returns value (not wrapper) with correct null
         assertThat(actual).isNull();
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void should_put_internal() {
         //GIVEN
         var spiedCache = spy(cache);
-        doReturn(KEY_BYTES).when(spiedCache).normalizeKey(keyEntry);
+        doReturn(KEY_BYTES).when(spiedCache).normalizeKey(KEY);
         doReturn(KEY_LONG).when(spiedCache).generateKey(KEY_BYTES);
-        when(serializerPair.valueSerializer()).thenReturn(valueSerializer);
         when(valueSerializer.serializeValue(VALUE_1)).thenReturn(VALUE_1_BYTES);
 
         var entry = CacheEntry.builder()
@@ -561,7 +529,7 @@ class PgCacheImplTest {
                               .build();
 
         //WHEN
-        spiedCache.putInternal(keyEntry, VALUE_1);
+        spiedCache.putInternal(KEY, VALUE_1);
 
         //THEN returns value (not wrapper) with correct null
         verify(store).put(KEY_LONG, entry, TTL_SECONDS, CACHE_NAME);
@@ -571,12 +539,12 @@ class PgCacheImplTest {
     void should_evict_internal() {
         //GIVEN
         var spiedCache = spy(cache);
-        doReturn(KEY_BYTES).when(spiedCache).normalizeKey(keyEntry);
+        doReturn(KEY_BYTES).when(spiedCache).normalizeKey(KEY);
         doReturn(KEY_LONG).when(spiedCache).generateKey(KEY_BYTES);
         when(store.remove(KEY_LONG, CACHE_NAME)).thenReturn(2);
 
         //WHEN
-        spiedCache.evictInternal(keyEntry);
+        spiedCache.evictInternal(KEY);
 
         //THEN
         verify(store).remove(KEY_LONG, CACHE_NAME);
@@ -586,56 +554,20 @@ class PgCacheImplTest {
     @Test
     void should_ignore_metric_failure_during_manual_eviction() {
         var spiedCache = spy(cache);
-        doReturn(KEY_BYTES).when(spiedCache).normalizeKey(keyEntry);
+        doReturn(KEY_BYTES).when(spiedCache).normalizeKey(KEY);
         doReturn(KEY_LONG).when(spiedCache).generateKey(KEY_BYTES);
         when(store.remove(KEY_LONG, CACHE_NAME)).thenReturn(1);
         doThrow(new IllegalStateException("metrics unavailable")).when(metrics).evict(1);
 
-        assertThatCode(() -> spiedCache.evictInternal(keyEntry)).doesNotThrowAnyException();
+        assertThatCode(() -> spiedCache.evictInternal(KEY)).doesNotThrowAnyException();
 
         verify(metrics).evict(1);
     }
 
     @Test
-    void should_return_same_key_entry() {
-        //WHEN
-        var actual = cache.keyToKeyEntry(keyEntry);
-
-        //THEN
-        assertThat(actual).isEqualTo(keyEntry);
-    }
-
-    @Test
-    void should_return_created_key_entry() {
+    void should_use_configured_serializer_to_serialize_value() {
         //GIVEN
-        var expected = KeyEntry.builder()
-                               .rawKey(KEY)
-                               .type(null)
-                               .build();
-        //WHEN
-        var actual = cache.keyToKeyEntry(KEY);
-
-        //THEN artificial key-entry is created, because we have dedicated serializer and we do not need type
-        assertThat(actual).isEqualTo(expected);
-    }
-
-    @Test
-    void should_throw_exception_invalid_key() {
-        //GIVEN
-        var e = new PgCacheKeyException(KEY);
-        cache = new PgCacheImpl(CACHE_NAME, store, executorHolder, cacheResilience, metrics, generalSerializer, null, properties);
-
-        //WHEN + THEN
-        //throws exception, because we do not have both type and dedicated serializer
-        assertThatThrownBy(() -> cache.keyToKeyEntry(KEY)).isInstanceOf(PgCacheKeyException.class)
-                                                          .hasMessage(e.getMessage());
-    }
-
-    @Test
-    void should_use_general_serializer_to_serialize_value() {
-        //GIVEN
-        cache = new PgCacheImpl(CACHE_NAME, store, executorHolder, cacheResilience, metrics, generalSerializer, null, properties);
-        when(generalSerializer.serialize(VALUE_1)).thenReturn(VALUE_1_BYTES);
+        when(valueSerializer.serializeValue(VALUE_1)).thenReturn(VALUE_1_BYTES);
 
         //WHEN
         var actual = cache.serializeValue(VALUE_1);
@@ -645,10 +577,9 @@ class PgCacheImplTest {
     }
 
     @Test
-    void should_use_general_serializer_to_serialize_key() {
+    void should_use_configured_serializer_to_serialize_key() {
         //GIVEN
-        cache = new PgCacheImpl(CACHE_NAME, store, executorHolder, cacheResilience, metrics, generalSerializer, null, properties);
-        when(generalSerializer.serialize(KEY)).thenReturn(KEY_BYTES);
+        when(keySerializer.serializeKey(KEY)).thenReturn(KEY_BYTES);
 
         //WHEN
         var actual = cache.serializeKey(KEY);
@@ -658,13 +589,12 @@ class PgCacheImplTest {
     }
 
     @Test
-    void should_use_general_serializer_to_deserialize_value() {
+    void should_use_configured_serializer_to_deserialize_value() {
         //GIVEN
-        cache = new PgCacheImpl(CACHE_NAME, store, executorHolder, cacheResilience, metrics, generalSerializer, null, properties);
-        when(generalSerializer.deserialize(VALUE_1_BYTES, (java.lang.reflect.Type) String.class)).thenReturn(VALUE_1);
+        when(valueSerializer.deserialize(VALUE_1_BYTES)).thenReturn(VALUE_1);
 
         //WHEN
-        var actual = cache.deserializeValue(VALUE_1_BYTES, String.class);
+        var actual = cache.deserializeValue(VALUE_1_BYTES);
 
         //THEN
         assertThat(actual).isEqualTo(VALUE_1);

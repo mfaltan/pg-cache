@@ -1,9 +1,8 @@
 package io.github.mfaltan.pgcache.example.serializer;
 
-import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializer;
-import lombok.RequiredArgsConstructor;
+import io.github.mfaltan.pgcache.core.serializer.PgCacheValueSerializer;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 
@@ -11,9 +10,15 @@ import java.util.List;
 import java.util.UUID;
 
 @Slf4j
-@RequiredArgsConstructor
-public class PgCacheSerializerListUuid implements PgCacheSerializer<List<UUID>> {
+public class PgCacheSerializerListUuid implements PgCacheValueSerializer<List<UUID>> {
     private final ObjectMapper mapper;
+    private final JavaType valueType;
+
+    public PgCacheSerializerListUuid(ObjectMapper mapper) {
+        this.mapper = mapper;
+        this.valueType = mapper.getTypeFactory()
+                               .constructCollectionType(List.class, UUID.class);
+    }
 
     /** {@inheritDoc} */
     @Override
@@ -28,7 +33,6 @@ public class PgCacheSerializerListUuid implements PgCacheSerializer<List<UUID>> 
     @SneakyThrows //just test purposes
     public List<UUID> deserialize(byte[] bytes) {
         log.info("Called custom serializer.deserialize");
-        return mapper.readValue(bytes,  new TypeReference<>() {
-        });
+        return mapper.readValue(bytes, valueType);
     }
 }

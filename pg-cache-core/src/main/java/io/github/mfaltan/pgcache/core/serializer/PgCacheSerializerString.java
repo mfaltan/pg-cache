@@ -9,7 +9,7 @@ import lombok.RequiredArgsConstructor;
 import java.io.IOException;
 
 @RequiredArgsConstructor
-public class PgCacheSerializerString implements PgCacheSerializer<String> {
+public class PgCacheSerializerString implements PgCacheValueSerializer<String> {
 
     private final ObjectMapper mapper;
 

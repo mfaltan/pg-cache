@@ -1,10 +1,11 @@
 package io.github.mfaltan.pgcache.core.serializer;
 
 import io.github.mfaltan.pgcache.core.exception.PgCacheSerializerConfigurationException;
-import jakarta.annotation.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
+
+import static java.util.Objects.requireNonNull;
 
 public class PgCacheSerializerConfiguration {
 
@@ -15,17 +16,14 @@ public class PgCacheSerializerConfiguration {
     }
 
     /**
-     * Returns the serializer pair for a cache, falling back to the default pair.
+     * Returns the serializers configured for a cache.
      *
      * @param name cache name
      * @return configured serializers
-     * @throws PgCacheSerializerConfigurationException if neither cache-specific nor default serializers exist
+     * @throws PgCacheSerializerConfigurationException if the cache has no serializer configuration
      */
     public PgCacheSerializerPair getSerializerPair(String name) {
         var ret = this.serializerPairMap.get(name);
-        if (ret == null) {
-            ret = this.serializerPairMap.get(null);
-        }
         if (ret == null) {
             throw new PgCacheSerializerConfigurationException(name);
         }
@@ -49,18 +47,34 @@ public class PgCacheSerializerConfiguration {
         }
 
         /**
-         * Registers serializers for a cache, or as the default pair when {@code name} is {@code null}.
+         * Registers serializers for a cache. The value serializer should retain the
+         * concrete value type (including generic type information) it supports.
          *
-         * @param name cache name, or {@code null} for the default serializers
+         * @param name cache name
          * @param keySerializer serializer for cache keys
          * @param valueSerializer serializer for cache values
          * @return this builder
          */
-        public PgCachSerializerConfigurationBuilder serializerConfiguration(@Nullable String name,
-                                                                            PgCacheSerializer<?> keySerializer,
-                                                                            PgCacheSerializer<?> valueSerializer) {
-            var pair = new PgCacheSerializerPair(keySerializer, valueSerializer);
-            serializerPairMap.put(name, pair);
+        public PgCachSerializerConfigurationBuilder serializerConfiguration(String name,
+                                                                            PgCacheKeySerializer keySerializer,
+                                                                            PgCacheValueSerializer<?> valueSerializer) {
+            requireNonNull(name, "cache name must not be null");
+            serializerPairMap.put(name, new PgCacheSerializerPair(keySerializer, valueSerializer));
+            return this;
+        }
+
+        /**
+         * Registers only the value serializer for a cache. The default key serializer is
+         * used for this cache.
+         *
+         * @param name cache name
+         * @param valueSerializer serializer for cache values
+         * @return this builder
+         */
+        public PgCachSerializerConfigurationBuilder serializerConfiguration(String name,
+                                                                            PgCacheValueSerializer<?> valueSerializer) {
+            requireNonNull(name, "cache name must not be null");
+            serializerPairMap.put(name, new PgCacheSerializerPair(null, valueSerializer));
             return this;
         }
 

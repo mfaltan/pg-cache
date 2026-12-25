@@ -4,12 +4,9 @@ import com.google.common.hash.Hashing;
 import io.github.mfaltan.pgcache.common.Constants;
 import io.github.mfaltan.pgcache.common.PgCacheProperties;
 import io.github.mfaltan.pgcache.core.domain.CacheEntry;
-import io.github.mfaltan.pgcache.core.domain.KeyEntry;
-import io.github.mfaltan.pgcache.core.exception.PgCacheKeyException;
 import io.github.mfaltan.pgcache.core.executor.CacheExecutorHolder;
-import io.github.mfaltan.pgcache.core.serializer.PgCacheGeneralSerializer;
-import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializer;
-import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerPair;
+import io.github.mfaltan.pgcache.core.serializer.PgCacheKeySerializer;
+import io.github.mfaltan.pgcache.core.serializer.PgCacheValueSerializer;
 import io.github.mfaltan.pgcache.core.store.PgCacheStore;
 import io.github.mfaltan.pgcache.metrics.PgCacheMetrics;
 import io.github.mfaltan.pgcache.resilience.CacheResilience;
@@ -18,13 +15,14 @@ import lombok.EqualsAndHashCode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.task.TaskRejectedException;
 
-import java.lang.reflect.Type;
 import java.util.Arrays;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+
+import static java.util.Objects.requireNonNull;
 
 /**
  * PostgreSQL-backed cache.
@@ -40,8 +38,8 @@ public class PgCacheImpl implements PgCache {
     private final CacheExecutorHolder executorHolder;
     private final CacheResilience resilience;
     private final PgCacheMetrics metrics;
-    private final PgCacheGeneralSerializer generalSerializer;
-    private final PgCacheSerializerPair serializerPair;
+    private final PgCacheKeySerializer keySerializer;
+    private final PgCacheValueSerializer<?> valueSerializer;
     private final PgCacheNoOp cacheNoOp;
     private final int ttlSeconds;
     private final int asyncGetTimeout;
@@ -52,16 +50,16 @@ public class PgCacheImpl implements PgCache {
                        CacheExecutorHolder executorHolder,
                        CacheResilience resilience,
                        PgCacheMetrics metrics,
-                       PgCacheGeneralSerializer generalSerializer,
-                       PgCacheSerializerPair serializerPair,
+                       PgCacheKeySerializer keySerializer,
+                       PgCacheValueSerializer<?> valueSerializer,
                        PgCacheProperties properties) {
         this.name = name;
         this.store = store;
         this.executorHolder = executorHolder;
         this.resilience = resilience;
         this.metrics = metrics;
-        this.generalSerializer = generalSerializer;
-        this.serializerPair = serializerPair;
+        this.keySerializer = requireNonNull(keySerializer, "keySerializer must not be null");
+        this.valueSerializer = requireNonNull(valueSerializer, "valueSerializer must be configured for each cache");
         this.cacheNoOp = new PgCacheNoOp(name, PgCacheNoOp.Type.TEMPORARILY);
 
         var prop = properties.getCaches().get(name);
@@ -88,15 +86,13 @@ public class PgCacheImpl implements PgCache {
     /** {@inheritDoc} */
     @Override
     public ValueWrapper get(@Nonnull Object key) {
-        var keyEntry = trackFailure(() -> keyToKeyEntry(key));
-        return resilience.execute(() -> trackFailure(() -> getInternal(keyEntry)), () -> getCacheNoOp().get(key));
+        return resilience.execute(() -> trackFailure(() -> getInternal(key)), () -> getCacheNoOp().get(key));
     }
 
     /** {@inheritDoc} */
     @Override
     public <T> T get(@Nonnull Object key, Class<T> type) {
-        var keyEntry = trackFailure(() -> keyToKeyEntry(key));
-        return resilience.execute(() -> trackFailure(() -> getInternal(keyEntry, type)), () -> getCacheNoOp().get(key, type));
+        return resilience.execute(() -> trackFailure(() -> getInternal(key, type)), () -> getCacheNoOp().get(key, type));
     }
 
     /** {@inheritDoc} */
@@ -123,19 +119,17 @@ public class PgCacheImpl implements PgCache {
     /** {@inheritDoc} */
     @Override
     public void put(@Nonnull Object key, Object value) {
-        var keyEntry = trackFailure(() -> keyToKeyEntry(key));
         var executor = executorHolder.getWriteExecutor();
         log.debug(Constants.MARKER, "About to put value with key [{}] to cache [{}]", key, name);
-        executeAsync(executor, "put", () -> resilience.execute(() -> trackFailure(() -> putInternal(keyEntry, value)), () -> getCacheNoOp().put(key, value)));
+        executeAsync(executor, "put", () -> resilience.execute(() -> trackFailure(() -> putInternal(key, value)), () -> getCacheNoOp().put(key, value)));
     }
 
     /** {@inheritDoc} */
     @Override
     public void evict(@Nonnull Object key) {
-        var keyEntry = trackFailure(() -> keyToKeyEntry(key));
         var executor = executorHolder.getWriteExecutor();
         log.debug(Constants.MARKER, "About to evict value with key [{}] from cache [{}]", key, name);
-        executeAsync(executor, "evict", () -> resilience.execute(() -> trackFailure(() -> evictInternal(keyEntry)), () -> getCacheNoOp().evict(key)));
+        executeAsync(executor, "evict", () -> resilience.execute(() -> trackFailure(() -> evictInternal(key)), () -> getCacheNoOp().evict(key)));
     }
 
     /** {@inheritDoc} */
@@ -194,20 +188,15 @@ public class PgCacheImpl implements PgCache {
         }
     }
 
-    /**
-     * Reads and deserializes a cache entry using the key's declared type.
-     *
-     * @param keyEntry cache key and declared value type
-     * @return a wrapper around the cached value, or {@code null} if absent
-     */
-    protected ValueWrapper getInternal(KeyEntry keyEntry) {
-        CacheEntry data = getCacheEntry(keyEntry);
+    /** Reads a cache entry using this cache's configured value serializer. */
+    protected ValueWrapper getInternal(Object key) {
+        CacheEntry data = getCacheEntry(key);
         if (data == null) {
             return null;
         } else if (data.value() == null) {
             return () -> null;
         } else {
-            Object value = deserializeValue(data.value(), keyEntry.type());
+            Object value = deserializeValue(data.value());
             return () -> value;
         }
     }
@@ -215,28 +204,28 @@ public class PgCacheImpl implements PgCache {
     /**
      * Reads and deserializes a cache entry to the requested class.
      *
-     * @param keyEntry cache key
+     * @param key cache key
      * @param type requested value class
      * @param <T> value type
      * @return the cached value, or {@code null} if absent
      */
-    protected <T> T getInternal(KeyEntry keyEntry, Class<T> type) {
-        CacheEntry data = getCacheEntry(keyEntry);
+    protected <T> T getInternal(Object key, Class<T> type) {
+        CacheEntry data = getCacheEntry(key);
         if (data == null || data.value() == null) {
             return null;
         } else {
-            return deserializeValue(data.value(), type);
+            return type.cast(deserializeValue(data.value()));
         }
     }
 
     /**
      * Serializes and stores a value under the normalized key.
      *
-     * @param keyEntry cache key
+     * @param key cache key
      * @param value value to store
      */
-    protected void putInternal(KeyEntry keyEntry, Object value) {
-        byte[] normalizedKey = normalizeKey(keyEntry);
+    protected void putInternal(Object key, Object value) {
+        byte[] normalizedKey = normalizeKey(key);
         Long longKey = generateKey(normalizedKey);
 
         byte[] serializedValue = serializeValue(value);
@@ -252,10 +241,10 @@ public class PgCacheImpl implements PgCache {
     /**
      * Removes the entry identified by the normalized key.
      *
-     * @param keyEntry cache key
+     * @param key cache key
      */
-    protected void evictInternal(KeyEntry keyEntry) {
-        byte[] normalizedKey = normalizeKey(keyEntry);
+    protected void evictInternal(Object key) {
+        byte[] normalizedKey = normalizeKey(key);
         Long longKey = generateKey(normalizedKey);
         int removedCount = store.remove(longKey, name);
         safelyRecordMetric(() -> metrics.evict(removedCount));
@@ -268,25 +257,6 @@ public class PgCacheImpl implements PgCache {
      */
     protected PgCacheNoOp getCacheNoOp() {
         return cacheNoOp;
-    }
-
-    /**
-     * Converts a key to its internal representation.
-     *
-     * @param key cache key
-     * @return internal key with its declared type and raw value
-     */
-    protected KeyEntry keyToKeyEntry(Object key) {
-        if (key instanceof KeyEntry keyEntry) {
-            return keyEntry;
-        } else if (this.serializerPair != null) {
-            return KeyEntry.builder()
-                           .rawKey(key)
-                           .type(null)
-                           .build();
-        } else {
-            throw new PgCacheKeyException(key);
-        }
     }
 
     /**
@@ -304,11 +274,11 @@ public class PgCacheImpl implements PgCache {
     /**
      * Serializes the raw key to its normalized byte representation.
      *
-     * @param keyEntry internal key
+     * @param key cache key
      * @return normalized key bytes
      */
-    protected byte[] normalizeKey(KeyEntry keyEntry) {
-        return serializeKey(keyEntry.rawKey());
+    protected byte[] normalizeKey(Object key) {
+        return serializeKey(key);
     }
 
     /**
@@ -317,7 +287,7 @@ public class PgCacheImpl implements PgCache {
      * @param key internal key
      * @return matching entry, or {@code null} if absent or a hash collision occurred
      */
-    protected CacheEntry getCacheEntry(KeyEntry key) {
+    protected CacheEntry getCacheEntry(Object key) {
         byte[] normalizedKey = normalizeKey(key);
         Long longKey = generateKey(normalizedKey);
 
@@ -334,18 +304,10 @@ public class PgCacheImpl implements PgCache {
      * Deserializes a cached value using the configured serializer.
      *
      * @param value serialized value
-     * @param type declared value type
-     * @param <T> value type
      * @return deserialized value
      */
-    @SuppressWarnings("unchecked")
-    protected <T> T deserializeValue(byte[] value, Type type) {
-        if (serializerPair != null) {
-            var ser = serializerPair.valueSerializer();
-            return (T) ser.deserialize(value);
-        } else {
-            return generalSerializer.deserialize(value, type);
-        }
+    protected Object deserializeValue(byte[] value) {
+        return valueSerializer.deserialize(value);
     }
 
     /**
@@ -354,14 +316,13 @@ public class PgCacheImpl implements PgCache {
      * @param value value to serialize
      * @return serialized value
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     protected byte[] serializeValue(Object value) {
-        if (serializerPair != null) {
-            PgCacheSerializer ser = serializerPair.valueSerializer();
-            return ser.serializeValue(value);
-        } else {
-            return generalSerializer.serialize(value);
-        }
+        return serializeTypedValue(value, valueSerializer);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> byte[] serializeTypedValue(Object value, PgCacheValueSerializer<T> serializer) {
+        return serializer.serializeValue((T) value);
     }
 
     /**
@@ -370,14 +331,8 @@ public class PgCacheImpl implements PgCache {
      * @param value raw key
      * @return serialized key
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     protected byte[] serializeKey(Object value) {
-        if (serializerPair != null) {
-            PgCacheSerializer ser = serializerPair.keySerializer();
-            return ser.serializeValue(value);
-        } else {
-            return generalSerializer.serialize(value);
-        }
+        return keySerializer.serializeKey(value);
     }
 
     private <T> T trackFailure(Supplier<T> operation) {
