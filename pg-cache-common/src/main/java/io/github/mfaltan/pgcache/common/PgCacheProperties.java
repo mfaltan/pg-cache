@@ -16,13 +16,6 @@ public class PgCacheProperties {
     private boolean enabled = false;
 
     /**
-     * PgCache by default use custom serializing & deserializing, which is fully automatic.
-     * However, it overrides default CacheInterceptor provided by Spring framework.
-     * If this is not acceptable, there is an option to use custom serializers instead
-     */
-    private boolean customSerializers = false;
-
-    /**
      * Table name for cache
      */
     private String tableName = "cache_data";

@@ -2,9 +2,9 @@ package io.github.mfaltan.pgcache.core.cache;
 
 import io.github.mfaltan.pgcache.common.PgCacheProperties;
 import io.github.mfaltan.pgcache.core.executor.CacheExecutorHolder;
-import io.github.mfaltan.pgcache.core.serializer.PgCacheGeneralSerializer;
+import io.github.mfaltan.pgcache.core.serializer.PgCacheKeySerializer;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerConfiguration;
-import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerPair;
+import io.github.mfaltan.pgcache.core.serializer.PgCacheValueSerializer;
 import io.github.mfaltan.pgcache.core.store.PgCacheStore;
 import io.github.mfaltan.pgcache.metrics.PgCacheMetrics;
 import io.github.mfaltan.pgcache.resilience.CacheResilience;
@@ -13,10 +13,10 @@ public class PgCacheFactoryImpl extends AbstractPgCacheFactory implements PgCach
 
     public PgCacheFactoryImpl(PgCacheStore store,
                               CacheExecutorHolder executorHolder,
-                              PgCacheGeneralSerializer generalSerializer,
+                              PgCacheKeySerializer defaultKeySerializer,
                               PgCacheSerializerConfiguration serializerConfiguration,
                               PgCacheProperties properties) {
-        super(store, executorHolder, generalSerializer, serializerConfiguration, properties);
+        super(store, executorHolder, defaultKeySerializer, serializerConfiguration, properties);
     }
 
     /** {@inheritDoc} */
@@ -26,9 +26,9 @@ public class PgCacheFactoryImpl extends AbstractPgCacheFactory implements PgCach
                                   CacheExecutorHolder executorHolder,
                                   CacheResilience resilience,
                                   PgCacheMetrics metrics,
-                                  PgCacheGeneralSerializer serializer,
-                                  PgCacheSerializerPair serializerPair,
+                                  PgCacheKeySerializer keySerializer,
+                                  PgCacheValueSerializer<?> valueSerializer,
                                   PgCacheProperties properties) {
-        return new PgCacheImpl(name, store, executorHolder, resilience, metrics, serializer, serializerPair, properties);
+        return new PgCacheImpl(name, store, executorHolder, resilience, metrics, keySerializer, valueSerializer, properties);
     }
 }

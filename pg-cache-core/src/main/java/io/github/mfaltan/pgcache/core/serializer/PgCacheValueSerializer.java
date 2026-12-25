@@ -1,17 +1,17 @@
 package io.github.mfaltan.pgcache.core.serializer;
 
-public interface PgCacheSerializer<V> {
+public interface PgCacheValueSerializer<V> {
 
     /**
-     * Serializes a value to bytes.
+     * Serializes a cache value to bytes.
      *
-     * @param value value to serialize
+     * @param value cache value
      * @return serialized value
      */
     byte[] serializeValue(V value);
 
     /**
-     * Deserializes bytes to a value.
+     * Deserializes bytes to a cache value.
      *
      * @param bytes serialized value
      * @return deserialized value

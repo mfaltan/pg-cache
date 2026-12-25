@@ -27,16 +27,9 @@ class PgCacheSerializerConfigurationTest {
     private PgCacheSerializerPair pgCacheSerializerPair;
 
     @Mock
-    private PgCacheSerializer<?> keySerializer;
-
+    private PgCacheKeySerializer keySerializer;
     @Mock
-    private PgCacheSerializer<?> valueSerializer;
-
-    @Mock
-    private PgCacheSerializer<?> defaultKeySerializer;
-
-    @Mock
-    private PgCacheSerializer<?> defaultValueSerializer;
+    private PgCacheValueSerializer<?> valueSerializer;
 
     @BeforeEach
     void init() {
@@ -47,7 +40,7 @@ class PgCacheSerializerConfigurationTest {
     @AfterEach
     void verifyNoUnexpectedInteractions() {
         Mockito.verifyNoMoreInteractions(
-                keySerializer, valueSerializer, defaultKeySerializer, defaultValueSerializer
+                keySerializer, valueSerializer
         );
     }
 
@@ -55,19 +48,6 @@ class PgCacheSerializerConfigurationTest {
     void should_return_named_serializer_pair() {
         // GIVEN
         serializerPairMap.put(CACHE_NAME, pgCacheSerializerPair);
-
-        // WHEN
-        var actual = configuration.getSerializerPair(CACHE_NAME);
-
-        // THEN
-        assertThat(actual).isEqualTo(pgCacheSerializerPair);
-    }
-
-    @Test
-    void should_return_default_serializer_pair() {
-        // GIVEN
-        serializerPairMap.put(CACHE_NAME, null); //explicitly to show, that it is not taken from here, if it is null
-        serializerPairMap.put(null, pgCacheSerializerPair);
 
         // WHEN
         var actual = configuration.getSerializerPair(CACHE_NAME);
@@ -88,20 +68,34 @@ class PgCacheSerializerConfigurationTest {
     }
 
     @Test
+    void should_require_cache_name() {
+        assertThatThrownBy(() -> PgCacheSerializerConfiguration.builder()
+                                                               .serializerConfiguration(null, keySerializer, valueSerializer))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("cache name must not be null");
+    }
+
+    @Test
+    void should_build_pair_without_custom_key_serializer() {
+        var actual = PgCacheSerializerConfiguration.builder()
+                                                   .serializerConfiguration(CACHE_NAME, valueSerializer)
+                                                   .build();
+
+        assertThat(actual.getSerializerPair(CACHE_NAME).keySerializer()).isNull();
+        assertThat(actual.getSerializerPair(CACHE_NAME).valueSerializer()).isEqualTo(valueSerializer);
+    }
+
+    @Test
     void should_build_correctly() {
         // GIVEN
         var expectedPair = new PgCacheSerializerPair(keySerializer, valueSerializer);
-        var expectedDefaultPair = new PgCacheSerializerPair(defaultKeySerializer, defaultValueSerializer);
-
         // WHEN
         var actual = PgCacheSerializerConfiguration.builder()
                                                    .serializerConfiguration(CACHE_NAME, keySerializer, valueSerializer)
-                                                   .serializerConfiguration(null, defaultKeySerializer, defaultValueSerializer)
                                                    .build();
 
         // THEN
         assertThat(actual).isNotNull();
         assertThat(actual.getSerializerPair(CACHE_NAME)).isEqualTo(expectedPair);
-        assertThat(actual.getSerializerPair(null)).isEqualTo(expectedDefaultPair);
     }
 }

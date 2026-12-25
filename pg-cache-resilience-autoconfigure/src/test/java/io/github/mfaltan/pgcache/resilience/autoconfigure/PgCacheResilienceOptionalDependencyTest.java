@@ -1,5 +1,6 @@
 package io.github.mfaltan.pgcache.resilience.autoconfigure;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.mfaltan.pgcache.core.cache.PgCacheFactory;
 import io.github.mfaltan.pgcache.core.config.CacheConfig;
 import io.github.mfaltan.pgcache.core.config.datasource.DataSourceHolder;
@@ -53,6 +54,11 @@ class PgCacheResilienceOptionalDependencyTest {
         @Bean
         DataSourceHolder testDataSourceHolder() {
             return mock(DataSourceHolder.class);
+        }
+
+        @Bean
+        ObjectMapper testObjectMapper() {
+            return mock(ObjectMapper.class);
         }
     }
 

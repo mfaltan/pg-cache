@@ -1,13 +1,13 @@
 package io.github.mfaltan.pgcache.core;
 
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JavaType;
 import io.github.mfaltan.pgcache.common.PgCacheProperties;
 import io.github.mfaltan.pgcache.core.cache.PgCacheFactoryImpl;
-import io.github.mfaltan.pgcache.core.domain.KeyEntry;
 import io.github.mfaltan.pgcache.core.executor.PgCacheExecutorHolder;
-import io.github.mfaltan.pgcache.core.serializer.PgCacheGeneralSerializerImpl;
+import io.github.mfaltan.pgcache.core.serializer.PgCacheKeySerializerDefault;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerConfiguration;
+import io.github.mfaltan.pgcache.core.serializer.PgCacheValueSerializer;
 import io.github.mfaltan.pgcache.core.store.PgCacheStoreImpl;
 import io.github.mfaltan.pgcache.metrics.NoOpPgCacheMetricsFactory;
 import io.github.mfaltan.pgcache.resilience.NoOpCacheResilienceFactory;
@@ -20,6 +20,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import javax.sql.DataSource;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -62,14 +64,9 @@ class SimplePgOperationsIT {
         }
 
         var cache = getCache(store);
-        var type = new TypeReference<SomeValueClass>() {
-        }.getType();
-        var someKey = KeyEntry.builder()
-                              .rawKey("someKey")
-                              .type(type)
-                              .build();
+        var someKey = "someKey";
 
-        var someValue = new SomeValueClass("f1", 22L);
+        var someValue = List.of(UUID.randomUUID(), UUID.randomUUID());
         assert cache != null;
         cache.put(someKey, someValue);
         var storedValue = cache.get(someKey);
@@ -92,7 +89,6 @@ class SimplePgOperationsIT {
     }
 
     private static Cache getCache(PgCacheStoreImpl store) {
-        var generalSerializer = new PgCacheGeneralSerializerImpl(new ObjectMapper());
         var pgCacheProperties = new PgCacheProperties();
         pgCacheProperties.setCleanupEnabled(false);
         pgCacheProperties.setDefaultTtlSeconds(10);
@@ -100,14 +96,37 @@ class SimplePgOperationsIT {
         var cacheResilienceFactory = new NoOpCacheResilienceFactory();
         var pgCacheMetricsFactory = new NoOpPgCacheMetricsFactory();
         var executorHolder = new PgCacheExecutorHolder(pgCacheProperties.getAsync(), (s) -> (s));
-        var serializerConfiguration = PgCacheSerializerConfiguration.builder().build();
-        var cacheFactory = new PgCacheFactoryImpl(store, executorHolder, generalSerializer, serializerConfiguration, pgCacheProperties);
+        ObjectMapper mapper = new ObjectMapper();
+        JavaType valueType = mapper.getTypeFactory().constructCollectionType(List.class, UUID.class);
+        PgCacheValueSerializer<List<UUID>> valueSerializer = new PgCacheValueSerializer<>() {
+            @Override
+            public byte[] serializeValue(List<UUID> value) {
+                try {
+                    return mapper.writeValueAsBytes(value);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+
+            @Override
+            public List<UUID> deserialize(byte[] bytes) {
+                try {
+                    return mapper.readValue(bytes, valueType);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        };
+        var serializerConfiguration = PgCacheSerializerConfiguration.builder()
+                                                                     .serializerConfiguration("cache1", valueSerializer)
+                                                                     .build();
+        var cacheFactory = new PgCacheFactoryImpl(store, executorHolder,
+                                                  new PgCacheKeySerializerDefault(mapper),
+                                                  serializerConfiguration, pgCacheProperties);
         var cacheManager = new PgCacheManager(cacheFactory, cacheResilienceFactory, pgCacheMetricsFactory, pgCacheProperties);
         cacheManager.init();
 
         return cacheManager.getCache("cache1");
     }
 
-    private record SomeValueClass(String field1, Long field2) {
-    }
 }

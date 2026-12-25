@@ -17,7 +17,6 @@ pg-cache:
     enabled: true
   metrics:
     enabled: true
-  custom-serializers: false # switch to true to test custom serializer
   table-name: cache_data1
   default-ttl-seconds: 30
   cleanup-enabled: true
