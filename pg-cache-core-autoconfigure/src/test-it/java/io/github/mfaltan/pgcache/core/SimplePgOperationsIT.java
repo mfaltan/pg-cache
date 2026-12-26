@@ -13,6 +13,7 @@ import io.github.mfaltan.pgcache.metrics.NoOpPgCacheMetricsFactory;
 import io.github.mfaltan.pgcache.resilience.NoOpCacheResilienceFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.cache.Cache;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -22,11 +23,15 @@ import javax.sql.DataSource;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Executor;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 
 @Testcontainers
 class SimplePgOperationsIT {
+
+    static final Executor SYNC_EXECUTOR = Runnable::run;
 
     @Container
     @SuppressWarnings("resource")
@@ -95,7 +100,11 @@ class SimplePgOperationsIT {
         pgCacheProperties.getCaches().put("cache1", new PgCacheProperties.CacheProperties());
         var cacheResilienceFactory = new NoOpCacheResilienceFactory();
         var pgCacheMetricsFactory = new NoOpPgCacheMetricsFactory();
-        var executorHolder = new PgCacheExecutorHolder(pgCacheProperties.getAsync(), (s) -> (s));
+        var executorHolder = Mockito.mock(PgCacheExecutorHolder.class);
+        when(executorHolder.getWriteExecutor()).thenReturn(SYNC_EXECUTOR);
+        when(executorHolder.getClearExecutor()).thenReturn(SYNC_EXECUTOR);
+        //var executorHolder = new PgCacheExecutorHolder(pgCacheProperties.getAsync(), (s) -> (s));
+        //executorHolder.initialize();
         ObjectMapper mapper = new ObjectMapper();
         JavaType valueType = mapper.getTypeFactory().constructCollectionType(List.class, UUID.class);
         PgCacheValueSerializer<List<UUID>> valueSerializer = new PgCacheValueSerializer<>() {

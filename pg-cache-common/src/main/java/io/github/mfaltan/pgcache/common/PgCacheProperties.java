@@ -85,7 +85,6 @@ public class PgCacheProperties {
     @Getter
     @Setter
     public static class AsyncProperties {
-        private boolean enabled = false;
         private int writeThreads = 10;
         private int writeQueue = 100;
         private int clearThreads = 10;
