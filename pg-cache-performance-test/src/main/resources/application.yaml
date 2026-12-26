@@ -1,9 +1,11 @@
 spring:
   data:
     redis:
-      host: localhost
+      keep-alive: true
+      host: 127.0.0.1
       port: 6379
-      lettuce:
+      timeout: 2s
+      jedis:
         pool:
           enabled: true
           max-active: 32
@@ -11,38 +13,49 @@ spring:
           min-idle: 8
           max-wait: 1000ms
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+
 pg-cache:
   enabled: true
   resilience:
     enabled: false
+  metrics:
+    enabled: true
   table-name: cache_data_perf
   default-ttl-seconds: 60
   cleanup-enabled: false
   # Cache names used by the benchmark must be declared here.
   caches:
     cache1:
-      ttl-seconds: 5
+      ttl-seconds: 1000
     cache2:
       disabled: true # switch to false to test
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/pgcache
+    url: jdbc:postgresql://localhost:5433/pgcache
     username: pgcache-user
     connectionTimeoutMs: 2000
     #password:
-    maximum-pool-size: 50
+    minimum-idle: 1
+    maximum-pool-size: 12
   admin-datasource:
-    url: jdbc:postgresql://localhost:5432/pgcache
+    url: jdbc:postgresql://localhost:5433/pgcache
     username: pgcache-admin
     connectionTimeoutMs: 2000
+    minimum-idle: 1
     #password:
     maximum-pool-size: 1
   write-datasource:
-    url: jdbc:postgresql://localhost:5432/pgcache
-    username: pgcache-user
+    url: jdbc:postgresql://localhost:5433/pgcache
+    username: pgcache-write
     connectionTimeoutMs: 2000
+    minimum-idle: 1
     #password:
-    maximum-pool-size: 10
+    maximum-pool-size: 4
 
 resilience4j:
   circuitbreaker:

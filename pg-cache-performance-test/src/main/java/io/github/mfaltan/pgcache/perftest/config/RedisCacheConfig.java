@@ -2,7 +2,6 @@ package io.github.mfaltan.pgcache.perftest.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.mfaltan.pgcache.perftest.serializer.RedisResultSerializer;
-import org.springframework.boot.data.redis.autoconfigure.LettuceClientConfigurationBuilderCustomizer;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -40,12 +39,5 @@ public class RedisCacheConfig {
         return RedisCacheManager.builder(connectionFactory)
                                 .cacheDefaults(config)
                                 .build();
-    }
-
-    @Bean
-    public LettuceClientConfigurationBuilderCustomizer lettuceCustomizer() {
-        return builder -> builder
-                .commandTimeout(Duration.ofMillis(2000))
-                .shutdownTimeout(Duration.ZERO);
     }
 }

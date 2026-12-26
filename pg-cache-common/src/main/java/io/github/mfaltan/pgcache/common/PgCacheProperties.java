@@ -76,6 +76,7 @@ public class PgCacheProperties {
         private String password;
         private String driverClassName = "org.postgresql.Driver";
         private int maximumPoolSize = 10;
+        private int minimumIdle;
         private long connectionTimeoutMs = 30000;
         private long idleTimeoutMs = 600000;
         private long maxLifetimeMs = 1800000;

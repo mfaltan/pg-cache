@@ -336,6 +336,19 @@ These are runnable repository demos, not artifacts to add as dependencies:
 
 #### Performance test details
 
+Start the performance app's PostgreSQL instance with
+`docker compose -f pg-cache-performance-test/docker-compose.yml up -d`.
+It listens on host port `5433` to avoid conflicting with a locally installed
+PostgreSQL server. The initialization script creates separate read, write, and
+administrative users; activate the `local` Spring profile to load their
+development passwords. The initialization script runs only when Docker creates
+a fresh data volume. Run the app with
+`mvn -pl pg-cache-performance-test -am -DskipTests package`, then run
+`java -jar pg-cache-performance-test/target/pg-cache-performance-test-1.0.0-SNAPSHOT.jar --spring.profiles.active=local`.
+Stop PostgreSQL with
+`docker compose -f pg-cache-performance-test/docker-compose.yml down`; its data
+volume is retained.
+
 The performance-test app exposes two endpoints under `/perf-test`:
 
 - `/chaos?usePgCache=true|false` runs concurrent cache requests using a
