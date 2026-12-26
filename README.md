@@ -198,13 +198,12 @@ when read. Cleanup is disabled by default; enable it with
 `cleanup-enabled: true`. Cleanup runs on the configured cron schedule and
 removes at most `cleanup-limit` expired entries per cache on each run.
 
-Asynchronous writes and clears are disabled by default. Enable them and tune
-their thread and queue sizes as needed:
+Cache writes and clears always run asynchronously. Tune their thread and queue
+sizes as needed:
 
 ```yaml
 pg-cache:
   async:
-    enabled: true
     write-threads: 4
     write-queue: 100
     clear-threads: 2

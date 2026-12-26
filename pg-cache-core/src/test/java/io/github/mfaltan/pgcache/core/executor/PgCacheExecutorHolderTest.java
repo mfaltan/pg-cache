@@ -11,7 +11,6 @@ import org.springframework.core.task.TaskDecorator;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.spy;
@@ -37,9 +36,6 @@ class PgCacheExecutorHolderTest {
     private TaskDecorator taskDecorator;
 
     @Mock
-    private Runnable runnable1, runnable2;
-
-    @Mock
     private ThreadPoolTaskExecutor executor;
 
     @BeforeEach
@@ -48,28 +44,9 @@ class PgCacheExecutorHolderTest {
     }
 
     @Test
-    void should_not_initialize_use_runnable_and_do_not_destroy() {
-        //GIVEN
-        when(asyncProperties.isEnabled()).thenReturn(false);
-
-        //WHEN + THEN
-        holder.initialize();
-        var writeExecutor = holder.getWriteExecutor();
-        var clearExecutor= holder.getClearExecutor();
-        writeExecutor.execute(runnable1);
-        clearExecutor.execute(runnable2);
-        assertThatCode(() -> holder.destroy()).doesNotThrowAnyException();
-
-        verifyNoMoreInteractions(asyncProperties);
-        verify(runnable1).run();
-        verify(runnable2).run();
-    }
-
-    @Test
     void should_properly_initialize_and_destroy() {
         //GIVEN
         PgCacheExecutorHolder spiedHolder = spy(holder);
-        when(asyncProperties.isEnabled()).thenReturn(true);
         when(asyncProperties.getWriteThreads()).thenReturn(WRITE_THREADS);
         when(asyncProperties.getClearThreads()).thenReturn(CLEAR_THREADS);
         when(asyncProperties.getWriteQueue()).thenReturn(WRITE_QUEUE);

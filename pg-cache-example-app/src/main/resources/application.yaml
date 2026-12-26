@@ -30,7 +30,6 @@ pg-cache:
       disabled: true # switch to false to test
 
   async:
-    enabled: true
     writeThreads: 3
     clearThreads: 2
 

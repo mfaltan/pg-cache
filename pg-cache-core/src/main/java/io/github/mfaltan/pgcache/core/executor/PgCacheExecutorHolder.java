@@ -15,8 +15,6 @@ import java.util.concurrent.Executor;
 @RequiredArgsConstructor
 public class PgCacheExecutorHolder implements CacheExecutorHolder {
 
-    private static final Executor SYNC_EXECUTOR = Runnable::run;
-
     private final AsyncProperties asyncProperties;
     private final TaskDecorator taskDecorator;
 
@@ -24,16 +22,14 @@ public class PgCacheExecutorHolder implements CacheExecutorHolder {
     private ThreadPoolTaskExecutor clearExecutor;
 
     /**
-     * Initializes the asynchronous executors when asynchronous operation is enabled.
+     * Initializes the asynchronous executors.
      */
     @PostConstruct
     public void initialize() {
-        if (asyncProperties.isEnabled()) {
-            log.info(Constants.MARKER, "Initializing write executor service");
-            writeExecutor = createExecutor(asyncProperties.getWriteThreads(), asyncProperties.getWriteQueue());
-            log.info(Constants.MARKER, "Initializing clear executor service");
-            clearExecutor = createExecutor(asyncProperties.getClearThreads(), asyncProperties.getClearQueue());
-        }
+        log.info(Constants.MARKER, "Initializing write executor service");
+        writeExecutor = createExecutor(asyncProperties.getWriteThreads(), asyncProperties.getWriteQueue());
+        log.info(Constants.MARKER, "Initializing clear executor service");
+        clearExecutor = createExecutor(asyncProperties.getClearThreads(), asyncProperties.getClearQueue());
     }
 
     /**
@@ -55,25 +51,13 @@ public class PgCacheExecutorHolder implements CacheExecutorHolder {
     /** {@inheritDoc} */
     @Override
     public Executor getWriteExecutor() {
-        if (writeExecutor != null) {
-            log.debug(Constants.MARKER, "Using asynchronous approach to write to the cache");
-            return writeExecutor;
-        } else {
-            log.debug(Constants.MARKER, "Using synchronous approach to write to the cache");
-            return SYNC_EXECUTOR;
-        }
+        return writeExecutor;
     }
 
     /** {@inheritDoc} */
     @Override
     public Executor getClearExecutor() {
-        if (clearExecutor != null) {
-            log.debug(Constants.MARKER, "Using asynchronous approach to clear the cache");
-            return clearExecutor;
-        } else {
-            log.debug(Constants.MARKER, "Using synchronous approach to clear the cache");
-            return SYNC_EXECUTOR;
-        }
+        return clearExecutor;
     }
 
     private ThreadPoolTaskExecutor createExecutor(int threads, int queue) {
