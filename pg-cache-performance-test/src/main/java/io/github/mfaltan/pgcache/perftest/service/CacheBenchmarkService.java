@@ -37,8 +37,8 @@ public class CacheBenchmarkService {
      */
     public TestResult executeBenchmark(boolean usePgCache) {
 
-        int writes = 200_000;
-        int iterationsPerKey = 5;
+        int keys = 20_000;
+        int iterationsPerKey = 50;
 
         var cacheManager = usePgCache ? pgCacheManager : redisCacheManager;
         var cache = cacheManager.getCache(CACHE_1);
@@ -46,42 +46,49 @@ public class CacheBenchmarkService {
 
         cache.clear();
 
-        // 1. Prepare test data (deterministic)
-        List<CacheRequest> testData = new ArrayList<>(writes * iterationsPerKey);
+        // 1. Prepare test data (semi-deterministic)
+        List<CacheRequest> testData = new ArrayList<>(keys * iterationsPerKey);
 
-        for (int i = 0; i < writes; i++) {
-            for (int j = 0; j < iterationsPerKey; j++) {
+        for (int j = 0; j < iterationsPerKey; j++) {
+            for (int i = 0; i < keys; i++) {
                 testData.add(new CacheRequest(i, i, "name"));
             }
         }
 
-        // 2. Warmup (important!)
-        runPhase(testData.subList(0, testData.size() / 10), usePgCache);
+        // 2. Warmup, half of the keys is already in cache
+        runPhase(testData.subList(0, testData.size() / iterationsPerKey / 2), usePgCache, 10);
+
+        List<CacheRequest> shuffled = new ArrayList<>(testData);
+        Collections.shuffle(shuffled, new Random(42));
+
+        try {
+            //so warmup async operations can finish before the measurement phase
+            Thread.sleep(5_000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
 
         // 3. Measurement phase
         long start = System.nanoTime();
 
-        runPhase(testData, usePgCache);
+        runPhase(shuffled, usePgCache, 32);
 
         long end = System.nanoTime();
 
         long durationMs = (end - start) / 1_000_000;
 
-        double opsPerSec = (testData.size() * 1_000.0) / durationMs;
+        double opsPerSec = (shuffled.size() * 1_000.0) / durationMs;
 
         return new TestResult(durationMs, opsPerSec);
     }
 
     private void runPhase(List<CacheRequest> data,
-                          boolean usePgCache) {
+                          boolean usePgCache,
+                          int threads) {
 
-        int threads = 32;
         try (ExecutorService executor = Executors.newFixedThreadPool(threads)) {
 
             CountDownLatch latch = new CountDownLatch(data.size());
-            List<CacheRequest> shuffled = new ArrayList<>(data);
-            Collections.shuffle(shuffled, new Random(42));
-
             for (CacheRequest req : data) {
                 executor.submit(() -> {
                     try {

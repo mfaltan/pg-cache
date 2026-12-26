@@ -25,7 +25,7 @@ public class HikariDataSourceFactory {
         config.setJdbcUrl(props.getUrl());
         config.setUsername(props.getUsername());
         config.setPassword(props.getPassword());
-
+        config.setMinimumIdle(props.getMinimumIdle());
         config.setMaximumPoolSize(props.getMaximumPoolSize());
         config.setConnectionTimeout(props.getConnectionTimeoutMs());
         config.setIdleTimeout(props.getIdleTimeoutMs());
