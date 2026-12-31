@@ -85,9 +85,13 @@ public class PgCacheProperties {
     @Getter
     @Setter
     public static class AsyncProperties {
-        private int writeThreads = 10;
-        private int writeQueue = 100;
-        private int clearThreads = 10;
-        private int clearQueue = 100;
+        private int readThreads = 2;
+        private int storeThreads = 2;
+        private int clearThreads = 1;
+        private int evictThreads = 1;
+
+        private int readDrainSize = 20;
+        private int storeDrainSize = 20;
+        private int evictDrainSize = 20;
     }
 }

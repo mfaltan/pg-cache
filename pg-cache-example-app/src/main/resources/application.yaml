@@ -30,8 +30,9 @@ pg-cache:
       disabled: true # switch to false to test
 
   async:
-    writeThreads: 3
-    clearThreads: 2
+    storeThreads: 2
+    getThreads: 2
+    evictThreads: 2
 
 #purely optional, can be taken automatically from spring.datasource
 #  datasource:

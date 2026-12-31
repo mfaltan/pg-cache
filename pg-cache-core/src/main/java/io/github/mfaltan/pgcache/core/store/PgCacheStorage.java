@@ -1,8 +1,10 @@
 package io.github.mfaltan.pgcache.core.store;
 
-import io.github.mfaltan.pgcache.core.domain.CacheEntry;
+import io.github.mfaltan.pgcache.core.domain.PgBatchEvict;
+import io.github.mfaltan.pgcache.core.domain.PgBatchRead;
+import io.github.mfaltan.pgcache.core.domain.PgBatchStore;
 
-public interface PgCacheStore {
+public interface PgCacheStorage {
 
     /**
      * Creates the storage partition for a cache if it does not already exist.
@@ -10,16 +12,6 @@ public interface PgCacheStore {
      * @param name cache name
      */
     void initCache(String name);
-
-    /**
-     * Stores a cache entry with its time-to-live.
-     *
-     * @param key normalized cache key
-     * @param entry key and value data to store
-     * @param ttlSeconds entry lifetime in seconds
-     * @param name cache name
-     */
-    void put(Long key, CacheEntry entry, int ttlSeconds, String name);
 
     /**
      * Removes the entry for a key from a cache.
@@ -37,15 +29,11 @@ public interface PgCacheStore {
      */
     void clear(String name);
 
-    /**
-     * Retrieves an unexpired entry from a cache.
-     *
-     * @param key normalized cache key
-     * @param name cache name
-     * @return the entry, or {@code null} if it is absent or expired
-     */
-    CacheEntry get(Long key, String name);
+    void processRead(PgBatchRead pgBatch);
 
+    void processStore(PgBatchStore pgBatch);
+
+    void processEvict(PgBatchEvict pgBatch);
     /**
      * Removes up to the specified number of expired entries from a cache.
      *

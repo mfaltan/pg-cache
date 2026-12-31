@@ -2,12 +2,13 @@ package io.github.mfaltan.pgcache.core.cache;
 
 import io.github.mfaltan.pgcache.common.PgCacheProperties;
 import io.github.mfaltan.pgcache.common.PgCacheProperties.CacheProperties;
-import io.github.mfaltan.pgcache.core.executor.CacheExecutorHolder;
+import io.github.mfaltan.pgcache.core.batch.PgBatchService;
+import io.github.mfaltan.pgcache.core.executor.PgCacheExecutorHolder;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheKeySerializer;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerConfiguration;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerPair;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheValueSerializer;
-import io.github.mfaltan.pgcache.core.store.PgCacheStore;
+import io.github.mfaltan.pgcache.core.store.PgCacheStorage;
 import io.github.mfaltan.pgcache.metrics.PgCacheMetrics;
 import io.github.mfaltan.pgcache.resilience.CacheResilience;
 import org.junit.jupiter.api.Test;
@@ -33,9 +34,11 @@ abstract class AbstractPgCacheFactoryTest {
     protected AbstractPgCacheFactory factory;
 
     @Mock
-    protected PgCacheStore store;
+    protected PgBatchService batchService;
     @Mock
-    protected CacheExecutorHolder executorHolder;
+    protected PgCacheStorage store;
+    @Mock
+    protected PgCacheExecutorHolder executorHolder;
     @Mock
     protected PgCacheKeySerializer defaultKeySerializer;
     @Mock
@@ -144,8 +147,8 @@ abstract class AbstractPgCacheFactoryTest {
     }
 
     abstract PgCacheImpl createExpectedCache(String name,
-                                             PgCacheStore store,
-                                             CacheExecutorHolder cacheExecutorHolder,
+                                             PgCacheStorage store,
+                                             PgCacheExecutorHolder cacheExecutorHolder,
                                              CacheResilience cacheResilience,
                                              PgCacheMetrics metrics,
                                              PgCacheKeySerializer keySerializer,

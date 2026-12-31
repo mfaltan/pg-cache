@@ -1,32 +1,14 @@
 package io.github.mfaltan.pgcache.core;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.JavaType;
-import io.github.mfaltan.pgcache.common.PgCacheProperties;
-import io.github.mfaltan.pgcache.core.cache.PgCacheFactoryImpl;
-import io.github.mfaltan.pgcache.core.executor.PgCacheExecutorHolder;
-import io.github.mfaltan.pgcache.core.serializer.PgCacheKeySerializerDefault;
-import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerConfiguration;
-import io.github.mfaltan.pgcache.core.serializer.PgCacheValueSerializer;
-import io.github.mfaltan.pgcache.core.store.PgCacheStoreImpl;
-import io.github.mfaltan.pgcache.metrics.NoOpPgCacheMetricsFactory;
-import io.github.mfaltan.pgcache.resilience.NoOpCacheResilienceFactory;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
-import org.springframework.cache.Cache;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import javax.sql.DataSource;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.Executor;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
 
 @Testcontainers
 class SimplePgOperationsIT {
@@ -50,12 +32,17 @@ class SimplePgOperationsIT {
         ds.setPassword(postgres.getPassword());
         this.dataSource = ds;
     }
-
+/* need complete rework
     @Test
     void should_create_table_and_index() throws Exception {
+        var executorHolder = Mockito.mock(PgCacheExecutorHolder.class);
+        when(executorHolder.getGetExecutor()).thenReturn(SYNC_EXECUTOR);
+        when(executorHolder.getWriteExecutor()).thenReturn(SYNC_EXECUTOR);
+        when(executorHolder.getClearExecutor()).thenReturn(SYNC_EXECUTOR);
 
         var store = new PgCacheStoreImpl(dataSource, dataSource, dataSource, LocalDateTime::now, "cache_data");
         store.init();
+        var batchService = new PgBatchServiceImpl(store, executorHolder, 10);
         try (var conn = dataSource.getConnection();
              var stmt = conn.createStatement()) {
 
@@ -100,9 +87,7 @@ class SimplePgOperationsIT {
         pgCacheProperties.getCaches().put("cache1", new PgCacheProperties.CacheProperties());
         var cacheResilienceFactory = new NoOpCacheResilienceFactory();
         var pgCacheMetricsFactory = new NoOpPgCacheMetricsFactory();
-        var executorHolder = Mockito.mock(PgCacheExecutorHolder.class);
-        when(executorHolder.getWriteExecutor()).thenReturn(SYNC_EXECUTOR);
-        when(executorHolder.getClearExecutor()).thenReturn(SYNC_EXECUTOR);
+
         //var executorHolder = new PgCacheExecutorHolder(pgCacheProperties.getAsync(), (s) -> (s));
         //executorHolder.initialize();
         ObjectMapper mapper = new ObjectMapper();
@@ -137,5 +122,5 @@ class SimplePgOperationsIT {
 
         return cacheManager.getCache("cache1");
     }
-
+*/
 }

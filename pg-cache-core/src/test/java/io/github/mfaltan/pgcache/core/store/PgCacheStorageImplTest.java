@@ -28,7 +28,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class PgCacheStoreImplTest {
+class PgCacheStorageImplTest {
 
     private static final String TABLE = "pgcache";
     private static final String CACHE = "users";
@@ -38,7 +38,7 @@ class PgCacheStoreImplTest {
     private static final byte[] VALUE = "value".getBytes();
     private static final LocalDateTime NOW = LocalDateTime.of(2025, 1, 1, 12, 0);
 
-    private PgCacheStoreImpl store;
+    private PgCacheStorageImpl store;
 
     @Mock
     private DataSource readDataSource, writeDataSource, adminDataSource;
@@ -57,7 +57,7 @@ class PgCacheStoreImplTest {
 
     @BeforeEach
     void setUp() {
-        store = new PgCacheStoreImpl(
+        store = new PgCacheStorageImpl(
                 readDataSource,
                 writeDataSource,
                 adminDataSource,
@@ -148,138 +148,6 @@ class PgCacheStoreImplTest {
                 .hasCause(e);
 
         verify(statement).close();
-        verify(connection).close();
-    }
-
-    @Test
-    void should_put_entry() throws Exception {
-        //GIVEN
-        var sql = """
-                INSERT INTO %s (name, key, raw_key, value, expires_at)
-                VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT (name, key)
-                DO UPDATE SET
-                    raw_key = EXCLUDED.raw_key,
-                    value = EXCLUDED.value,
-                    expires_at = EXCLUDED.expires_at
-                """.formatted(getPartitionName());
-
-        when(timeProvider.now()).thenReturn(NOW);
-        when(writeDataSource.getConnection()).thenReturn(connection);
-        when(connection.prepareStatement(sql)).thenReturn(preparedStatement);
-        when(cacheEntry.normalizedKey()).thenReturn(RAW_KEY);
-        when(cacheEntry.value()).thenReturn(VALUE);
-
-        //WHEN
-        store.put(KEY, cacheEntry, 60, CACHE);
-
-        //THEN
-        verify(preparedStatement).setString(1, CACHE);
-        verify(preparedStatement).setLong(2, KEY);
-        verify(preparedStatement).setBytes(3, RAW_KEY);
-        verify(preparedStatement).setBytes(4, VALUE);
-        verify(preparedStatement).setTimestamp(5, Timestamp.valueOf(NOW.plusSeconds(60)));
-        verify(preparedStatement).executeUpdate();
-        verify(preparedStatement).close();
-        verify(connection).close();
-    }
-
-    @Test
-    void should_wrap_exception_when_putting() throws Exception {
-        //GIVEN
-        var e = new SQLException();
-        when(writeDataSource.getConnection()).thenReturn(connection);
-        when(connection.prepareStatement(anyString())).thenThrow(e);
-
-        //WHEN + THEN
-        assertThatThrownBy(() -> store.put(KEY, cacheEntry, 60, CACHE))
-                .isInstanceOf(PgCacheStoreException.class)
-                .hasCause(e);
-        verify(connection).close();
-    }
-
-    @Test
-    void should_return_null_when_not_found() throws Exception {
-        //GIVEN
-        var sql = """
-                SELECT raw_key, value, expires_at
-                FROM %s
-                WHERE name = ? AND key = ? AND expires_at > ?
-                """.formatted(getPartitionName());
-
-        when(readDataSource.getConnection()).thenReturn(connection);
-        when(connection.prepareStatement(sql)).thenReturn(preparedStatement);
-        when(timeProvider.now()).thenReturn(NOW);
-        when(preparedStatement.executeQuery()).thenReturn(resultSet);
-        when(resultSet.next()).thenReturn(false);
-
-        //WHEN
-        var actual = store.get(KEY, CACHE);
-
-        //THEN
-        assertThat(actual).isNull();
-        verify(preparedStatement).setString(1, CACHE);
-        verify(preparedStatement).setLong(2, KEY);
-        verify(preparedStatement).setTimestamp(3, Timestamp.valueOf(NOW));
-        verify(resultSet).close();
-        verify(preparedStatement).close();
-        verify(connection).close();
-    }
-
-
-    @Test
-    void should_return_value_when_not_found() throws Exception {
-        //GIVEN
-        var sql = """
-                SELECT raw_key, value, expires_at
-                FROM %s
-                WHERE name = ? AND key = ? AND expires_at > ?
-                """.formatted(getPartitionName());
-
-        when(readDataSource.getConnection()).thenReturn(connection);
-        when(connection.prepareStatement(sql)).thenReturn(preparedStatement);
-        when(timeProvider.now()).thenReturn(NOW);
-        when(preparedStatement.executeQuery()).thenReturn(resultSet);
-        when(resultSet.next()).thenReturn(true);
-        when(resultSet.getBytes("raw_key")).thenReturn(RAW_KEY);
-        when(resultSet.getBytes("value")).thenReturn(VALUE);
-
-        var expected = CacheEntry.builder()
-                                 .normalizedKey(RAW_KEY)
-                                 .value(VALUE)
-                                 .build();
-
-        //WHEN
-        var actual = store.get(KEY, CACHE);
-
-        //THEN
-        assertThat(actual).isEqualTo(expected);
-        verify(preparedStatement).setString(1, CACHE);
-        verify(preparedStatement).setLong(2, KEY);
-        verify(preparedStatement).setTimestamp(3, Timestamp.valueOf(NOW));
-        verify(resultSet).close();
-        verify(preparedStatement).close();
-        verify(connection).close();
-    }
-
-    @Test
-    void should_wrap_exception_when_getting() throws Exception {
-        //GIVEN
-        var e = new SQLException();
-        when(readDataSource.getConnection()).thenReturn(connection);
-        when(connection.prepareStatement(anyString())).thenReturn(preparedStatement);
-        when(timeProvider.now()).thenReturn(NOW);
-        when(preparedStatement.executeQuery()).thenThrow(e);
-
-        //WHEN + THEN
-        assertThatThrownBy(() -> store.get(KEY, CACHE))
-                .isInstanceOf(PgCacheStoreException.class)
-                .hasCause(e);
-
-        verify(preparedStatement).setString(1, CACHE);
-        verify(preparedStatement).setLong(2, KEY);
-        verify(preparedStatement).setTimestamp(3, Timestamp.valueOf(NOW));
-        verify(preparedStatement).close();
         verify(connection).close();
     }
 

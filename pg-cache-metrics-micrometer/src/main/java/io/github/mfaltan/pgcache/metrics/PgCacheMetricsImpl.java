@@ -11,6 +11,8 @@ public class PgCacheMetricsImpl implements PgCacheMetrics {
 
     private final Counter hitCounter;
     private final Counter missCounter;
+    private final Counter upsertCounter;
+    private final Counter collisionCounter;
     private final Counter evictionCounter;
     private final Counter expiredEvictionCounter;
     private final Counter clearCounter;
@@ -19,6 +21,8 @@ public class PgCacheMetricsImpl implements PgCacheMetrics {
     public PgCacheMetricsImpl(String cacheName, MeterRegistry meterRegistry) {
         this.hitCounter = counter(meterRegistry, cacheName, Event.HIT);
         this.missCounter = counter(meterRegistry, cacheName, Event.MISS);
+        this.upsertCounter = counter(meterRegistry, cacheName, Event.UPSERT);
+        this.collisionCounter = counter(meterRegistry, cacheName, Event.COLLISION);
         this.evictionCounter = counter(meterRegistry, cacheName, Event.EVICT);
         this.expiredEvictionCounter = counter(meterRegistry, cacheName, Event.EVICT_EXPIRED);
         this.clearCounter = counter(meterRegistry, cacheName, Event.CLEAR);
@@ -26,49 +30,61 @@ public class PgCacheMetricsImpl implements PgCacheMetrics {
     }
 
     @Override
-    public void evict(int removedCount) {
-        if (removedCount > 0) {
-            evictionCounter.increment(removedCount);
+    public void evict(int count) {
+        if (count > 0) {
+            evictionCounter.increment(count);
         }
     }
 
     @Override
-    public void evictExpired(int removedCount) {
-        if (removedCount > 0) {
-            expiredEvictionCounter.increment(removedCount);
+    public void evictExpired(int count) {
+        if (count > 0) {
+            expiredEvictionCounter.increment(count);
         }
     }
 
     @Override
-    public void hit() {
-        hitCounter.increment();
+    public void hit(int count) {
+        hitCounter.increment(count);
     }
 
     @Override
-    public void miss() {
-        missCounter.increment();
+    public void miss(int count) {
+        missCounter.increment(count);
     }
 
     @Override
-    public void clear() {
-        clearCounter.increment();
+    public void upsert(int count) {
+        upsertCounter.increment(count);
     }
 
     @Override
-    public void fail() {
-        failureCounter.increment();
+    public void collision(int count) {
+        collisionCounter.increment(count);
+    }
+
+    @Override
+    public void clear(int count) {
+        clearCounter.increment(count);
+    }
+
+    @Override
+    public void fail(int count) {
+        failureCounter.increment(count);
     }
 
     private static Counter counter(MeterRegistry registry, String cacheName, Event event) {
         return Counter.builder(NAME)
-                .tag(CACHE_TAG, cacheName)
-                .tag(EVENT_TAG, event.tagValue)
-                .register(registry);
+                      .tag(CACHE_TAG, cacheName)
+                      .tag(EVENT_TAG, event.tagValue)
+                      .register(registry);
     }
 
     enum Event {
         HIT("hit"),
         MISS("miss"),
+        UPSERT("upsert"),
+        COLLISION("collision"),
         EVICT("evict"),
         EVICT_EXPIRED("evictExpired"),
         CLEAR("clear"),

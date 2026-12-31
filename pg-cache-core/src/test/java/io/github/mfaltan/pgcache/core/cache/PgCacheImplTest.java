@@ -5,12 +5,15 @@ import com.google.common.hash.HashFunction;
 import com.google.common.hash.Hashing;
 import io.github.mfaltan.pgcache.common.PgCacheProperties;
 import io.github.mfaltan.pgcache.common.PgCacheProperties.CacheProperties;
+import io.github.mfaltan.pgcache.core.batch.PgBatchService;
 import io.github.mfaltan.pgcache.core.cache.PgCacheNoOp.Type;
 import io.github.mfaltan.pgcache.core.domain.CacheEntry;
-import io.github.mfaltan.pgcache.core.executor.CacheExecutorHolder;
+import io.github.mfaltan.pgcache.core.domain.PgBatchReadEntry;
+import io.github.mfaltan.pgcache.core.domain.PgBatchStoreEntry;
+import io.github.mfaltan.pgcache.core.executor.PgCacheExecutorHolder;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheKeySerializer;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheValueSerializer;
-import io.github.mfaltan.pgcache.core.store.PgCacheStore;
+import io.github.mfaltan.pgcache.core.store.PgCacheStorage;
 import io.github.mfaltan.pgcache.metrics.PgCacheMetrics;
 import io.github.mfaltan.pgcache.resilience.CacheResilience;
 import org.assertj.core.api.Assertions;
@@ -65,9 +68,11 @@ class PgCacheImplTest {
     private PgCacheImpl cache;
 
     @Mock
-    private PgCacheStore store;
+    private PgBatchService batchService;
     @Mock
-    private CacheExecutorHolder executorHolder;
+    private PgCacheStorage store;
+    @Mock
+    private PgCacheExecutorHolder executorHolder;
     @Mock
     private CacheResilience cacheResilience;
     @Mock
@@ -106,7 +111,7 @@ class PgCacheImplTest {
         when(properties.getAsyncGetTimeout()).thenReturn(ASYNC_GET_TIMEOUT);
         when(properties.getAsyncGetWithLoaderTimeout()).thenReturn(ASYNC_GET_LOADER_TIMEOUT);
 
-        cache = new PgCacheImpl(CACHE_NAME, store, executorHolder, cacheResilience, metrics, keySerializer, valueSerializer, properties);
+        cache = new PgCacheImpl(CACHE_NAME, batchService, store, executorHolder, cacheResilience, metrics, keySerializer, valueSerializer, properties);
     }
 
     @AfterEach
@@ -231,10 +236,8 @@ class PgCacheImplTest {
         var spiedCache = spy(cache);
         doReturn(cacheNoOp).when(spiedCache).getCacheNoOp();
         doNothing().when(spiedCache).putInternal(KEY, VALUE_1);
-        when(executorHolder.getWriteExecutor()).thenReturn(executor);
 
         stubCacheResilienceRun();
-        stubExecutor();
 
         //WHEN
         spiedCache.put(KEY, VALUE_1);
@@ -244,26 +247,12 @@ class PgCacheImplTest {
     }
 
     @Test
-    void should_ignore_rejected_put() {
-        var spiedCache = spy(cache);
-        when(executorHolder.getWriteExecutor()).thenReturn(executor);
-        doThrow(new IllegalStateException("metrics unavailable")).when(metrics).fail();
-        rejectExecutor();
-
-        assertThatCode(() -> spiedCache.put(KEY, VALUE_1)).doesNotThrowAnyException();
-
-        verify(executorHolder).getWriteExecutor();
-        verify(executor).execute(any(Runnable.class));
-        verify(metrics).fail();
-    }
-
-    @Test
     void should_evict_key() {
         //GIVEN
         var spiedCache = spy(cache);
         doReturn(cacheNoOp).when(spiedCache).getCacheNoOp();
         doNothing().when(spiedCache).evictInternal(KEY);
-        when(executorHolder.getWriteExecutor()).thenReturn(executor);
+        when(executorHolder.getStoreExecutor()).thenReturn(executor);
 
         stubCacheResilienceRun();
         stubExecutor();
@@ -278,12 +267,12 @@ class PgCacheImplTest {
     @Test
     void should_ignore_rejected_evict() {
         var spiedCache = spy(cache);
-        when(executorHolder.getWriteExecutor()).thenReturn(executor);
+        when(executorHolder.getStoreExecutor()).thenReturn(executor);
         rejectExecutor();
 
         assertThatCode(() -> spiedCache.evict(KEY)).doesNotThrowAnyException();
 
-        verify(executorHolder).getWriteExecutor();
+        verify(executorHolder).getStoreExecutor();
         verify(executor).execute(any(Runnable.class));
     }
 
@@ -358,7 +347,7 @@ class PgCacheImplTest {
 
         var spiedCache = spy(cache);
         doReturn(cacheNoOp).when(spiedCache).getCacheNoOp();
-        when(executorHolder.getWriteExecutor()).thenReturn(executor);
+        when(executorHolder.getStoreExecutor()).thenReturn(executor);
 
         stubCacheResilienceRun();
         stubExecutor();
@@ -375,12 +364,12 @@ class PgCacheImplTest {
     @Test
     void should_ignore_rejected_expired_entry_eviction() {
         int limit = 22;
-        when(executorHolder.getWriteExecutor()).thenReturn(executor);
+        when(executorHolder.getStoreExecutor()).thenReturn(executor);
         rejectExecutor();
 
         assertThatCode(() -> cache.evictExpired(limit)).doesNotThrowAnyException();
 
-        verify(executorHolder).getWriteExecutor();
+        verify(executorHolder).getStoreExecutor();
         verify(executor).execute(any(Runnable.class));
     }
 
@@ -406,7 +395,7 @@ class PgCacheImplTest {
             hashing.when(Hashing::murmur3_128).thenReturn(hashFunction);
             when(hashFunction.hashBytes(KEY_BYTES)).thenReturn(hashCode);
             when(hashCode.asLong()).thenReturn(KEY_LONG);
-            when(store.get(KEY_LONG, CACHE_NAME)).thenReturn(cacheEntry);
+            stubGetAdding(cacheEntry);
             when(cacheEntry.value()).thenReturn(KEY_BYTES);
             when(valueSerializer.deserialize(KEY_BYTES)).thenReturn(VALUE_1);
             when(cacheEntry.normalizedKey()).thenReturn(KEY_BYTES);
@@ -431,8 +420,7 @@ class PgCacheImplTest {
             hashing.when(Hashing::murmur3_128).thenReturn(hashFunction);
             when(hashFunction.hashBytes(KEY_BYTES)).thenReturn(hashCode);
             when(hashCode.asLong()).thenReturn(KEY_LONG);
-            when(store.get(KEY_LONG, CACHE_NAME)).thenReturn(null);
-
+            stubGetAdding(null);
             var actual = cache.getInternal(rawKey);
 
             //THEN return null wrapper, because nothing was cached
@@ -451,7 +439,7 @@ class PgCacheImplTest {
             hashing.when(Hashing::murmur3_128).thenReturn(hashFunction);
             when(hashFunction.hashBytes(KEY_BYTES)).thenReturn(hashCode);
             when(hashCode.asLong()).thenReturn(KEY_LONG);
-            when(store.get(KEY_LONG, CACHE_NAME)).thenReturn(cacheEntry);
+            stubGetAdding(cacheEntry);
             when(cacheEntry.value()).thenReturn(null);
             when(cacheEntry.normalizedKey()).thenReturn(KEY_BYTES);
 
@@ -473,7 +461,7 @@ class PgCacheImplTest {
             hashing.when(Hashing::murmur3_128).thenReturn(hashFunction);
             when(hashFunction.hashBytes(KEY_BYTES)).thenReturn(hashCode);
             when(hashCode.asLong()).thenReturn(KEY_LONG);
-            when(store.get(KEY_LONG, CACHE_NAME)).thenReturn(cacheEntry);
+            stubGetAdding(cacheEntry);
             when(cacheEntry.normalizedKey()).thenReturn(null);
 
             var actual = cache.getInternal(rawKey);
@@ -483,6 +471,8 @@ class PgCacheImplTest {
             verify(metrics).miss();
         }
     }
+
+
 
     @Test
     void should_return_correct_cached_value_internal_typed() {
@@ -528,11 +518,17 @@ class PgCacheImplTest {
                               .value(VALUE_1_BYTES)
                               .build();
 
+        var putBatchEntry = PgBatchStoreEntry.builder()
+                                             .name(CACHE_NAME)
+                                             .key(KEY_LONG)
+                                             .entry(entry)
+                                             .ttlSeconds(TTL_SECONDS)
+                                             .build();
         //WHEN
         spiedCache.putInternal(KEY, VALUE_1);
 
         //THEN returns value (not wrapper) with correct null
-        verify(store).put(KEY_LONG, entry, TTL_SECONDS, CACHE_NAME);
+        verify(batchService).add(putBatchEntry);
     }
 
     @Test
@@ -633,5 +629,15 @@ class PgCacheImplTest {
 
     private void rejectExecutor() {
         doThrow(new TaskRejectedException("queue full")).when(executor).execute(any(Runnable.class));
+    }
+
+    private void stubGetAdding(CacheEntry cacheEntry) {
+        doAnswer(invocation -> {
+            var batchEntry = (PgBatchReadEntry) invocation.getArgument(0);
+            assertThat(batchEntry.name()).isEqualTo(CACHE_NAME);
+            assertThat(batchEntry.key()).isEqualTo(KEY_LONG);
+            batchEntry.value().complete(cacheEntry);
+            return null;
+        }).when(batchService).add(any(PgBatchReadEntry.class));
     }
 }

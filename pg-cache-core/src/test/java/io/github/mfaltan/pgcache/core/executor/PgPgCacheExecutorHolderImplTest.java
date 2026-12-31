@@ -1,0 +1,149 @@
+package io.github.mfaltan.pgcache.core.executor;
+
+import io.github.mfaltan.pgcache.common.PgCacheProperties.AsyncProperties;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.task.TaskRejectedException;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class PgPgCacheExecutorHolderImplTest {
+
+    private static final int GET_THREADS = 1;
+    private static final int WRITE_THREADS = 2;
+    private static final int CLEAR_THREADS = 3;
+    private static final int EVICT_THREADS = 4;
+
+    @InjectMocks
+    private PgCacheExecutorHolderImpl holder;
+
+    @Mock
+    private AsyncProperties asyncProperties;
+
+    @Mock
+    private ThreadPoolTaskExecutor executor;
+
+    @Test
+    void should_properly_initialize_and_destroy() {
+        //GIVEN
+        PgCacheExecutorHolderImpl spiedHolder = spy(holder);
+        stubThreadsCounts();
+
+        doNothing().when(spiedHolder).initializeExecutor(any(ThreadPoolTaskExecutor.class));
+        doNothing().when(spiedHolder).shutdownExecutor(any(ThreadPoolTaskExecutor.class));
+
+        //WHEN
+        spiedHolder.initialize();
+        var getExecutor = (ThreadPoolTaskExecutor) spiedHolder.getReadExecutor();
+        var writeExecutor = (ThreadPoolTaskExecutor) spiedHolder.getStoreExecutor();
+        var clearExecutor = (ThreadPoolTaskExecutor) spiedHolder.getClearExecutor();
+        var evictExecutor = (ThreadPoolTaskExecutor) spiedHolder.getEvictExecutor();
+        spiedHolder.destroy();
+
+        //THEN
+        verifyNoMoreInteractions(asyncProperties);
+
+        verifyExecutor(getExecutor, GET_THREADS, spiedHolder);
+        verifyExecutor(writeExecutor, WRITE_THREADS, spiedHolder);
+        verifyExecutor(clearExecutor, CLEAR_THREADS, spiedHolder);
+        verifyExecutor(evictExecutor, EVICT_THREADS, spiedHolder);
+    }
+
+    @Test
+    void should_throw_task_rejected_exception_when_executor_is_shutdown_when_waiting_for_capacity() {
+        //GIVEN
+        stubThreadsCounts();
+
+        //WHEN + THEN
+        CountDownLatch latch = new CountDownLatch(1);
+
+        holder.initialize();
+        var getExecutor = (ThreadPoolTaskExecutor) holder.getReadExecutor();
+        var pool = getExecutor.getThreadPoolExecutor();
+        var originalHandler = pool.getRejectedExecutionHandler();
+
+        pool.setRejectedExecutionHandler((task, executor) -> {
+            latch.countDown();
+            originalHandler.rejectedExecution(task, executor);
+        });
+
+        getExecutor.execute(() -> {
+            try {
+                Thread.sleep(2000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+
+        AtomicReference<Exception> ex = new AtomicReference<>();
+        var submitter = new Thread(() -> {
+            try {
+                getExecutor.execute(() -> {});
+                latch.countDown();
+            } catch (Exception e) {
+                ex.set(e);
+            }
+        });
+
+
+        try {
+            submitter.start();
+            assertThat(latch.await(1, TimeUnit.SECONDS)).isTrue();
+            submitter.interrupt();
+            submitter.join();
+            holder.destroy();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        assertThat(ex.get()).isInstanceOf(TaskRejectedException.class);
+        assertThat(ex.get().getCause().getMessage()).contains("Interrupted while waiting for executor capacity");
+    }
+
+    private void stubThreadsCounts() {
+        when(asyncProperties.getReadThreads()).thenReturn(GET_THREADS);
+        when(asyncProperties.getWriteThreads()).thenReturn(WRITE_THREADS);
+        when(asyncProperties.getClearThreads()).thenReturn(CLEAR_THREADS);
+        when(asyncProperties.getEvictThreads()).thenReturn(EVICT_THREADS);
+    }
+
+    @Test
+    void should_initialize_executor(){
+        //WHEN
+        holder.initializeExecutor(executor);
+
+        //THEN
+        verify(executor).initialize();
+    }
+
+    @Test
+    void should_shutdown_executor(){
+        //WHEN
+        holder.shutdownExecutor(executor);
+
+        //THEN
+        verify(executor).shutdown();
+    }
+
+    private static void verifyExecutor(ThreadPoolTaskExecutor getExecutor, int getThreads, PgCacheExecutorHolderImpl spiedHolder) {
+        assertThat(getExecutor.getCorePoolSize()).isEqualTo(1);
+        assertThat(getExecutor.getMaxPoolSize()).isEqualTo(getThreads);
+        assertThat(getExecutor.getQueueCapacity()).isEqualTo(0);
+        verify(spiedHolder).initializeExecutor(getExecutor);
+        verify(spiedHolder).shutdownExecutor(getExecutor);
+    }
+}

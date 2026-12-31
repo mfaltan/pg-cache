@@ -1,99 +1,34 @@
 package io.github.mfaltan.pgcache.core.executor;
 
-import io.github.mfaltan.pgcache.common.Constants;
-import io.github.mfaltan.pgcache.common.PgCacheProperties.AsyncProperties;
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.core.task.TaskDecorator;
-import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
-
 import java.util.concurrent.Executor;
 
-@Slf4j
-@RequiredArgsConstructor
-public class PgCacheExecutorHolder implements CacheExecutorHolder {
-
-    private final AsyncProperties asyncProperties;
-    private final TaskDecorator taskDecorator;
-
-    private ThreadPoolTaskExecutor writeExecutor;
-    private ThreadPoolTaskExecutor clearExecutor;
+public interface PgCacheExecutorHolder {
 
     /**
-     * Initializes the asynchronous executors.
-     */
-    @PostConstruct
-    public void initialize() {
-        log.info(Constants.MARKER, "Initializing write executor service");
-        writeExecutor = createExecutor(asyncProperties.getWriteThreads(), asyncProperties.getWriteQueue());
-        log.info(Constants.MARKER, "Initializing clear executor service");
-        clearExecutor = createExecutor(asyncProperties.getClearThreads(), asyncProperties.getClearQueue());
-    }
-
-    /**
-     * Shuts down any executors created during initialization.
-     */
-    @PreDestroy
-    public void destroy() {
-        if (writeExecutor != null) {
-            log.info(Constants.MARKER, "Shutting down write executor service");
-            shutdownExecutor(writeExecutor);
-        }
-
-        if (clearExecutor != null) {
-            log.info(Constants.MARKER, "Shutting down clear executor service");
-            shutdownExecutor(clearExecutor);
-        }
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public Executor getWriteExecutor() {
-        return writeExecutor;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public Executor getClearExecutor() {
-        return clearExecutor;
-    }
-
-    private ThreadPoolTaskExecutor createExecutor(int threads, int queue) {
-        ThreadPoolTaskExecutor ex = new ThreadPoolTaskExecutor();
-        ex.setCorePoolSize(threads);
-        ex.setMaxPoolSize(threads);
-        ex.setQueueCapacity(queue);
-        setTaskDecorator(ex);
-        initializeExecutor(ex);
-        return ex;
-    }
-
-    /**
-     * Applies the configured task decorator to the executor.
+     * Returns the executor used for asynchronous cache reads.
      *
-     * @param ex executor to configure
+     * @return get executor
      */
-    protected void setTaskDecorator(ThreadPoolTaskExecutor ex) {
-        ex.setTaskDecorator(taskDecorator);
-    }
+    Executor getReadExecutor();
 
     /**
-     * Initializes the supplied executor.
+     * Returns the executor used for asynchronous cache writes.
      *
-     * @param ex executor to initialize
+     * @return write executor
      */
-    protected void initializeExecutor(ThreadPoolTaskExecutor ex) {
-        ex.initialize();
-    }
+    Executor getStoreExecutor();
 
     /**
-     * Shuts down the supplied executor.
+     * Returns the executor used for asynchronous cache evictions.
      *
-     * @param ex executor to shut down
+     * @return evict executor
      */
-    protected void shutdownExecutor(ThreadPoolTaskExecutor ex) {
-        ex.shutdown();
-    }
+    Executor getEvictExecutor();
+
+    /**
+     * Returns the executor used for asynchronous cache clears.
+     *
+     * @return clear executor
+     */
+    Executor getClearExecutor();
 }

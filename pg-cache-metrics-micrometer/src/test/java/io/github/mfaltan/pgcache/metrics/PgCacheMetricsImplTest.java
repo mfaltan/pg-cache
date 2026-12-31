@@ -20,15 +20,16 @@ class PgCacheMetricsImplTest {
 
     @Test
     void records_each_event_and_adds_removed_row_counts_to_evictions() {
-        metrics.hit();
-        metrics.hit();
-        metrics.miss();
+        metrics.hit(1);
+        metrics.hit(1);
+        metrics.miss(1);
         metrics.evict(3);
         metrics.evict(0);
         metrics.evictExpired(2);
         metrics.evictExpired(0);
-        metrics.clear();
-        metrics.fail();
+        metrics.clear(1);
+        metrics.fail(1);
+        metrics.upsert(5);
 
         assertThat(counter(PgCacheMetricsImpl.Event.HIT)).isEqualTo(2);
         assertThat(counter(PgCacheMetricsImpl.Event.MISS)).isEqualTo(1);
@@ -36,15 +37,16 @@ class PgCacheMetricsImplTest {
         assertThat(counter(PgCacheMetricsImpl.Event.EVICT_EXPIRED)).isEqualTo(2);
         assertThat(counter(PgCacheMetricsImpl.Event.CLEAR)).isEqualTo(1);
         assertThat(counter(PgCacheMetricsImpl.Event.FAIL)).isEqualTo(1);
+        assertThat(counter(PgCacheMetricsImpl.Event.UPSERT)).isEqualTo(5);
     }
 
     @Test
     void tags_counters_by_cache_name_and_event() {
         var otherCacheMetrics = new PgCacheMetricsImpl("orders", registry);
 
-        metrics.hit();
-        otherCacheMetrics.hit();
-        metrics.miss();
+        metrics.hit(1);
+        otherCacheMetrics.hit(1);
+        metrics.miss(1);
 
         assertThat(counter(PgCacheMetricsImpl.Event.HIT, CACHE_NAME)).isEqualTo(1);
         assertThat(counter(PgCacheMetricsImpl.Event.HIT, "orders")).isEqualTo(1);

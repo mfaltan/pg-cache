@@ -1,7 +1,7 @@
 package io.github.mfaltan.pgcache.core;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.github.mfaltan.pgcache.core.executor.CacheExecutorHolder;
+import io.github.mfaltan.pgcache.core.executor.PgCacheExecutorHolder;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerConfiguration;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerString;
 import io.github.mfaltan.pgcache.metrics.NoOpPgCacheMetricsFactory;
@@ -46,10 +46,20 @@ public class TestBootstrap {
 
     @Bean
     @Primary
-    CacheExecutorHolder pgCacheExecutorHolder() {
-        return new CacheExecutorHolder() {
+    PgCacheExecutorHolder pgCacheExecutorHolder() {
+        return new PgCacheExecutorHolder() {
             @Override
-            public Executor getWriteExecutor() {
+            public Executor getReadExecutor() {
+                return Runnable::run;
+            }
+
+            @Override
+            public Executor getStoreExecutor() {
+                return Runnable::run;
+            }
+
+            @Override
+            public Executor getEvictExecutor() {
                 return Runnable::run;
             }
 

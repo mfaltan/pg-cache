@@ -2,12 +2,13 @@ package io.github.mfaltan.pgcache.core.cache;
 
 import io.github.mfaltan.pgcache.common.Constants;
 import io.github.mfaltan.pgcache.common.PgCacheProperties;
-import io.github.mfaltan.pgcache.core.executor.CacheExecutorHolder;
+import io.github.mfaltan.pgcache.core.batch.PgBatchService;
+import io.github.mfaltan.pgcache.core.executor.PgCacheExecutorHolder;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheKeySerializer;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerConfiguration;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerPair;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheValueSerializer;
-import io.github.mfaltan.pgcache.core.store.PgCacheStore;
+import io.github.mfaltan.pgcache.core.store.PgCacheStorage;
 import io.github.mfaltan.pgcache.metrics.PgCacheMetrics;
 import io.github.mfaltan.pgcache.resilience.CacheResilience;
 import jakarta.annotation.Nonnull;
@@ -21,8 +22,9 @@ import static io.github.mfaltan.pgcache.core.cache.PgCacheNoOp.Type.PERMANENTLY;
 @Slf4j
 public abstract class AbstractPgCacheFactory {
 
-    private final PgCacheStore store;
-    private final CacheExecutorHolder executorHolder;
+    private final PgBatchService batchService;
+    private final PgCacheStorage store;
+    private final PgCacheExecutorHolder executorHolder;
     private final PgCacheKeySerializer defaultKeySerializer;
     private final PgCacheSerializerConfiguration serializerConfiguration;
     private final PgCacheProperties properties;
@@ -47,7 +49,7 @@ public abstract class AbstractPgCacheFactory {
             var keySerializer = cacheSerializerPair.keySerializer() != null
                     ? cacheSerializerPair.keySerializer()
                     : defaultKeySerializer;
-            return createCache(name, store, executorHolder, cacheResilience, metrics, keySerializer,
+            return createCache(name, batchService, store, executorHolder, cacheResilience, metrics, keySerializer,
                                cacheSerializerPair.valueSerializer(), properties);
         }
     }
@@ -66,8 +68,9 @@ public abstract class AbstractPgCacheFactory {
      * @return the concrete cache
      */
     protected abstract PgCache createCache(String name,
-                                           PgCacheStore store,
-                                           CacheExecutorHolder cacheExecutorHolder,
+                                           PgBatchService batchService,
+                                           PgCacheStorage store,
+                                           PgCacheExecutorHolder cacheExecutorHolder,
                                            CacheResilience cacheResilience,
                                            PgCacheMetrics metrics,
                                            PgCacheKeySerializer keySerializer,
