@@ -22,6 +22,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -41,6 +42,7 @@ public class PgCacheStorageImpl implements PgCacheStorage {
     private final DataSource adminDataSource;
     private final CurrentDateTimeProvider timeProvider;
     private final String tableName;
+    private final String quotedTableName;
 
     /**
      * Creates a store backed by separate read, write, and administrative data sources.
@@ -49,14 +51,15 @@ public class PgCacheStorageImpl implements PgCacheStorage {
      * @param writeDataSource data source for cache writes
      * @param adminDataSource data source for schema and cache-wide operations
      * @param timeProvider    source of the current time
-     * @param tableName       parent table name
+     * @param tableName       parent table name, optionally schema-qualified with dot-separated components
      */
     public PgCacheStorageImpl(DataSource readDataSource, DataSource writeDataSource, DataSource adminDataSource, CurrentDateTimeProvider timeProvider, String tableName) {
         this.readDataSource = readDataSource;
         this.writeDataSource = writeDataSource;
         this.adminDataSource = adminDataSource;
         this.timeProvider = timeProvider;
-        this.tableName = tableName;
+        this.tableName = requireName(tableName, "tableName");
+        this.quotedTableName = quoteQualifiedIdentifier(this.tableName);
     }
 
     /**
@@ -99,7 +102,7 @@ public class PgCacheStorageImpl implements PgCacheStorage {
                    AND cache.key = input.key
                    AND cache.expires_at > ?
                 ORDER BY input.p
-                """.formatted(values, tableName);
+                """.formatted(values, quotedTableName);
 
         try (Connection conn = readDataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -170,7 +173,7 @@ public class PgCacheStorageImpl implements PgCacheStorage {
                     raw_key = EXCLUDED.raw_key,
                     value = EXCLUDED.value,
                     expires_at = EXCLUDED.expires_at
-                """.formatted(tableName);
+                """.formatted(quotedTableName);
 
         try (Connection conn = writeDataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -185,24 +188,7 @@ public class PgCacheStorageImpl implements PgCacheStorage {
             }
 
             var res = ps.executeBatch();
-            try {
-                int i = 0;
-                for (PgBatchStoreEntry entry : entries) {
-                    if (i >= res.length) {
-                        safeFailMetrics(entry, 1);
-                    } else if (res[i] > 0) {
-                        safeSuccessMetrics(entry, res[i]);
-                    } else if (res[i] == Statement.SUCCESS_NO_INFO) {
-                        safeSuccessMetrics(entry, 1);
-                    } else {
-                        safeFailMetrics(entry, 1);
-                    }
-                    i++;
-                }
-                skippedEntries.forEach(entry -> safeCollisionMetrics(entry, 1));
-            } catch (RuntimeException e) {
-                log.warn("Unexpected error while executing store metrics", e);
-            }
+            doStoreMetrics(entries, res, skippedEntries);
         } catch (SQLException e) {
             for (PgBatchStoreEntry entry : pgBatch.entries()) {
                 safeFailMetrics(entry, 1);
@@ -223,7 +209,7 @@ public class PgCacheStorageImpl implements PgCacheStorage {
         var sql = """
                 DELETE FROM %s
                 WHERE name = ? AND key = ?
-                """.formatted(tableName);
+                """.formatted(quotedTableName);
 
         try (Connection conn = writeDataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -325,12 +311,12 @@ public class PgCacheStorageImpl implements PgCacheStorage {
                     expires_at TIMESTAMP NOT NULL,
                     PRIMARY KEY (name, key)
                 )  PARTITION BY LIST (name)
-                """.formatted(tableName);
+                """.formatted(quotedTableName);
 
         String indexSql = """
-                CREATE INDEX IF NOT EXISTS idx_%s_expires_at
+                CREATE INDEX IF NOT EXISTS %s
                 ON %s (expires_at)
-                """.formatted(tableName, tableName);
+                """.formatted(getIndexName(), quotedTableName);
 
         try (Connection conn = adminDataSource.getConnection();
              Statement stmt = conn.createStatement()) {
@@ -349,8 +335,8 @@ public class PgCacheStorageImpl implements PgCacheStorage {
         var partitionSql = """
                 CREATE UNLOGGED TABLE IF NOT EXISTS %s
                 PARTITION OF %s
-                FOR VALUES IN ('%s')
-                """.formatted(partitionName, tableName, name);
+                FOR VALUES IN (%s)
+                """.formatted(partitionName, quotedTableName, quoteLiteral(name));
 
         try (Connection conn = adminDataSource.getConnection();
              Statement stmt = conn.createStatement()) {
@@ -362,7 +348,62 @@ public class PgCacheStorageImpl implements PgCacheStorage {
     }
 
     private String getPartitionName(String name) {
-        return tableName + "_" + name;
+        var nameParts = tableName.split("\\.", -1);
+        nameParts[nameParts.length - 1] = nameParts[nameParts.length - 1] + "_" + requireName(name, "cache name");
+        return quoteIdentifierParts(nameParts);
+    }
+
+    private String getIndexName() {
+        var nameParts = tableName.split("\\.", -1);
+        var leaf = nameParts.length - 1;
+        nameParts[leaf] = "idx_" + nameParts[leaf] + "_expires_at";
+        return quoteIdentifierParts(nameParts);
+    }
+
+    private static String quoteQualifiedIdentifier(String identifier) {
+        return quoteIdentifierParts(identifier.split("\\.", -1));
+    }
+
+    private static String quoteIdentifierParts(String[] parts) {
+        var quotedParts = new ArrayList<String>(parts.length);
+        for (var part : parts) {
+            quotedParts.add("\"" + requireName(part, "SQL identifier").replace("\"", "\"\"") + "\"");
+        }
+        return String.join(".", quotedParts);
+    }
+
+    private static String quoteLiteral(String value) {
+        return "E'" + requireName(value, "cache name")
+                .replace("\\", "\\\\")
+                .replace("'", "''") + "'";
+    }
+
+    private static String requireName(String value, String description) {
+        if (value == null || value.isEmpty() || value.indexOf('\0') >= 0) {
+            throw new IllegalArgumentException(description + " must be non-empty and must not contain NUL");
+        }
+        return value;
+    }
+
+    private static void doStoreMetrics(Collection<PgBatchStoreEntry> entries, int[] res, ArrayList<PgBatchStoreEntry> skippedEntries) {
+        try {
+            int i = 0;
+            for (PgBatchStoreEntry entry : entries) {
+                if (i >= res.length) {
+                    safeFailMetrics(entry, 1);
+                } else if (res[i] > 0) {
+                    safeSuccessMetrics(entry, res[i]);
+                } else if (res[i] == Statement.SUCCESS_NO_INFO) {
+                    safeSuccessMetrics(entry, 1);
+                } else {
+                    safeFailMetrics(entry, 1);
+                }
+                i++;
+            }
+            skippedEntries.forEach(entry -> safeCollisionMetrics(entry, 1));
+        } catch (RuntimeException e) {
+            log.warn("Unexpected error while executing store metrics", e);
+        }
     }
 
     private static void safeSuccessMetrics(PgBatchMetricsHolder metricsHolder, int count) {

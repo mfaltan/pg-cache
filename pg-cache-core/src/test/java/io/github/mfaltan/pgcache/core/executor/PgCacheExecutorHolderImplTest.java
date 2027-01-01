@@ -87,14 +87,15 @@ class PgCacheExecutorHolderImplTest {
         var pool = getExecutor.getThreadPoolExecutor();
         var originalHandler = pool.getRejectedExecutionHandler();
 
-        pool.setRejectedExecutionHandler((task, executor) -> {
+        pool.setRejectedExecutionHandler((task, executor1) -> {
             latch.countDown();
-            originalHandler.rejectedExecution(task, executor);
+            originalHandler.rejectedExecution(task, executor1);
         });
 
+        CountDownLatch latch2 = new CountDownLatch(1);
         getExecutor.execute(() -> {
             try {
-                Thread.sleep(2000);
+                latch2.await();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
@@ -105,6 +106,7 @@ class PgCacheExecutorHolderImplTest {
             try {
                 getExecutor.execute(() -> {});
                 latch.countDown();
+                latch2.countDown();
             } catch (Exception e) {
                 ex.set(e);
             }

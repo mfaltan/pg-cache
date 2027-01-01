@@ -87,7 +87,7 @@ class PgCacheStorageImplTest {
     void should_init_store() throws Exception {
         // GIVEN
         var tableSql = """
-                CREATE TABLE IF NOT EXISTS %s (
+                CREATE TABLE IF NOT EXISTS "%s" (
                     name TEXT NOT NULL,
                     key BIGINT NOT NULL,
                     raw_key BYTEA NOT NULL,
@@ -98,8 +98,8 @@ class PgCacheStorageImplTest {
                 """.formatted(TABLE);
 
         var indexSql = """
-                CREATE INDEX IF NOT EXISTS idx_%s_expires_at
-                ON %s (expires_at)
+                CREATE INDEX IF NOT EXISTS "idx_%s_expires_at"
+                ON "%s" (expires_at)
                 """.formatted(TABLE, TABLE);
 
         when(adminDataSource.getConnection()).thenReturn(connection);
@@ -116,12 +116,65 @@ class PgCacheStorageImplTest {
     }
 
     @Test
+    void should_quote_partition_identifier_and_escape_cache_name_literal() throws Exception {
+        // GIVEN
+        var maliciousName = "users\\'); DROP TABLE cache_data;--";
+        var partitionSql = """
+                CREATE UNLOGGED TABLE IF NOT EXISTS "pgcache_users\\'); DROP TABLE cache_data;--"
+                PARTITION OF "pgcache"
+                FOR VALUES IN (E'users\\\\''); DROP TABLE cache_data;--')
+                """;
+        when(adminDataSource.getConnection()).thenReturn(connection);
+        when(connection.createStatement()).thenReturn(statement);
+
+        // WHEN
+        store.initCache(maliciousName);
+
+        // THEN
+        verify(statement).execute(partitionSql);
+        verify(statement).close();
+        verify(connection).close();
+    }
+
+    @Test
+    void should_quote_schema_qualified_configured_table_name() throws Exception {
+        // GIVEN
+        var tableName = "app.cache_data\"; DROP TABLE secret;--";
+        store = new PgCacheStorageImpl(readDataSource, writeDataSource, adminDataSource, timeProvider, tableName);
+        var tableSql = """
+                CREATE TABLE IF NOT EXISTS "app"."cache_data""; DROP TABLE secret;--" (
+                    name TEXT NOT NULL,
+                    key BIGINT NOT NULL,
+                    raw_key BYTEA NOT NULL,
+                    value BYTEA NOT NULL,
+                    expires_at TIMESTAMP NOT NULL,
+                    PRIMARY KEY (name, key)
+                )  PARTITION BY LIST (name)
+                """;
+        var indexSql = """
+                CREATE INDEX IF NOT EXISTS "app"."idx_cache_data""; DROP TABLE secret;--_expires_at"
+                ON "app"."cache_data""; DROP TABLE secret;--" (expires_at)
+                """;
+        when(adminDataSource.getConnection()).thenReturn(connection);
+        when(connection.createStatement()).thenReturn(statement);
+
+        // WHEN
+        store.init();
+
+        // THEN
+        verify(statement).execute(tableSql);
+        verify(statement).execute(indexSql);
+        verify(statement).close();
+        verify(connection).close();
+    }
+
+    @Test
     void should_init_partition() throws Exception {
         //GIVEN
         var partitionSql = """
                 CREATE UNLOGGED TABLE IF NOT EXISTS %s
-                PARTITION OF %s
-                FOR VALUES IN ('%s')
+                PARTITION OF "%s"
+                FOR VALUES IN (E'%s')
                 """.formatted(getPartitionName(), TABLE, CACHE);
 
         when(adminDataSource.getConnection()).thenReturn(connection);
@@ -307,6 +360,6 @@ class PgCacheStorageImplTest {
     }
 
     private static @NonNull String getPartitionName() {
-        return TABLE + "_" + CACHE;
+        return "\"" + TABLE + "_" + CACHE + "\"";
     }
 }
