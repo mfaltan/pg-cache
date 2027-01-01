@@ -59,12 +59,14 @@ pg-cache:
   enabled: true
   table-name: cache_data
   default-ttl-seconds: 1800
+  default-get-timeout-ms: 1000
   cleanup-enabled: true
   cleanup-limit: 1000
   cleanup-cron: "0 */30 * * * *"
   caches:
     products:
       ttl-seconds: 300
+      get-timeout-ms: 1500
     reports:
       disabled: true
 ```
@@ -184,8 +186,11 @@ nearby requests into fewer JDBC operations; it does not wait for a batching
 window or timer.
 
 `Cache.get(key)` performs its database read through this asynchronous pipeline,
-but waits for that read before returning to its caller. The current synchronous
-read wait is one second. `Cache.retrieve(key)` and
+but waits for that read before returning to its caller. The global
+`default-get-timeout-ms` setting is in milliseconds and defaults to 1,000 ms;
+set `get-timeout-ms` under `pg-cache.caches.<name>` to override it for one cache.
+On timeout, `get` records a failed operation and returns no value.
+`Cache.retrieve(key)` and
 `Cache.retrieve(key, valueLoader)` expose Spring's future-based retrieval API:
 the first completes with a `ValueWrapper` or `null`, and the loader overload
 completes with the value. Their timeouts are configurable in seconds. The

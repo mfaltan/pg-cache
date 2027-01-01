@@ -50,6 +50,7 @@ public class PgCacheImpl implements PgCache {
     private final PgCacheValueSerializer<?> valueSerializer;
     private final PgCacheNoOp cacheNoOp;
     private final int ttlSeconds;
+    private final int getTimeoutMs;
     private final int asyncGetTimeout;
     private final int asyncGetWithLoaderTimeout;
 
@@ -73,10 +74,18 @@ public class PgCacheImpl implements PgCache {
         this.cacheNoOp = new PgCacheNoOp(name, PgCacheNoOp.Type.TEMPORARILY);
 
         var prop = properties.getCaches().get(name);
-        this.ttlSeconds = prop != null && prop.getTtlSeconds() != null ? prop.getTtlSeconds() : properties.getDefaultTtlSeconds();
+        this.ttlSeconds = getOrDefault(prop, () -> prop.getTtlSeconds(), properties.getDefaultTtlSeconds());
+        this.getTimeoutMs = getOrDefault(prop, () -> prop.getGetTimeoutMs(), properties.getDefaultGetTimeoutMs());
         this.asyncGetTimeout = properties.getAsyncGetTimeout();
         this.asyncGetWithLoaderTimeout = properties.getAsyncGetWithLoaderTimeout();
+    }
 
+    private static <T> T getOrDefault(PgCacheProperties.CacheProperties prop, Supplier<T> supplier, T defaultValue) {
+        if (prop == null) {
+            return defaultValue;
+        }
+        var value = supplier.get();
+        return value != null ? value : defaultValue;
     }
 
     /**
@@ -353,7 +362,7 @@ public class PgCacheImpl implements PgCache {
 
         CacheEntry data;
         try {
-            data = batchEntry.value().get(1000, TimeUnit.MILLISECONDS);
+            data = batchEntry.value().get(getTimeoutMs, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new RuntimeException(e);
