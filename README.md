@@ -100,16 +100,23 @@ pg-cache:
     username: ${CACHE_READ_USER}
     password: ${CACHE_READ_PASSWORD}
     maximum-pool-size: 30
+    data-source-properties:
+      "[prepareThreshold]": "1"
+      "[preparedStatementCacheQueries]": "256"
   write-datasource:
     url: ${DATABASE_URL}
     username: ${CACHE_WRITE_USER}
     password: ${CACHE_WRITE_PASSWORD}
     maximum-pool-size: 10
+    data-source-properties:
+      "[reWriteBatchedInserts]": "true"
   admin-datasource:
     url: ${DATABASE_URL}
     username: ${CACHE_ADMIN_USER}
     password: ${CACHE_ADMIN_PASSWORD}
     maximum-pool-size: 2
+    data-source-properties:
+      "[preparedStatementCacheSizeMiB]": "5"
 ```
 
 Reads use `datasource`; inserts, updates, per-key evictions, and expired-entry
@@ -122,7 +129,15 @@ role's datasource is reused.
 The datasource settings include `driver-class-name`,
 `maximum-pool-size`, `minimum-idle`, `connection-timeout-ms`,
 `idle-timeout-ms`, and `max-lifetime-ms`. The default JDBC driver is
-`org.postgresql.Driver`.
+`org.postgresql.Driver`. Use `data-source-properties` under each datasource
+role to pass any JDBC-driver-specific properties to HikariCP. The map keys are
+the exact driver property names and the values are strings. Bracket and quote
+case-sensitive or special-character keys (as in the example) to preserve their
+exact names during Spring Boot configuration binding. Configure the maps
+independently to use different driver properties for read, write, and admin
+connections. No driver-specific properties are added by default. If the read
+datasource inherits its connection details from `spring.datasource`, its
+`pg-cache.datasource.data-source-properties` are still applied.
 
 ## Use Spring cache annotations
 

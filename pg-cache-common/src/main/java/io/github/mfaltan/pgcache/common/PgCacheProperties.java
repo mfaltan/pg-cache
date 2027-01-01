@@ -126,6 +126,10 @@ public class PgCacheProperties {
          * Maximum connection lifetime, in milliseconds.
          */
         private long maxLifetimeMs = 1800000;
+        /**
+         * Driver-specific properties passed to the JDBC datasource.
+         */
+        private final Map<String, String> dataSourceProperties = new HashMap<>();
     }
 
     /**

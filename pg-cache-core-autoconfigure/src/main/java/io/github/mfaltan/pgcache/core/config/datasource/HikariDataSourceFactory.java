@@ -19,7 +19,10 @@ public class HikariDataSourceFactory {
      * @return configured data source
      */
     public static DataSource create(DataSourceProperties props) {
+        return new HikariDataSource(createConfig(props));
+    }
 
+    static HikariConfig createConfig(DataSourceProperties props) {
         HikariConfig config = new HikariConfig();
 
         config.setJdbcUrl(props.getUrl());
@@ -31,12 +34,9 @@ public class HikariDataSourceFactory {
         config.setIdleTimeout(props.getIdleTimeoutMs());
         config.setMaxLifetime(props.getMaxLifetimeMs());
 
-        config.addDataSourceProperty("prepareThreshold", "1");
-        config.addDataSourceProperty("preparedStatementCacheQueries", "256");
-        config.addDataSourceProperty("preparedStatementCacheSizeMiB", "5");
-        config.addDataSourceProperty("reWriteBatchedInserts", "true");
+        props.getDataSourceProperties().forEach(config::addDataSourceProperty);
 
-        return new HikariDataSource(config);
+        return config;
     }
 
 }

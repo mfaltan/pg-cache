@@ -42,6 +42,11 @@ pg-cache:
     #password:
     minimum-idle: 1
     maximum-pool-size: 12
+    data-source-properties:
+      "[prepareThreshold]": "1"
+      "[preparedStatementCacheQueries]": "256"
+      "[preparedStatementCacheSizeMiB]": "5"
+      "[reWriteBatchedInserts]": "true"
   admin-datasource:
     url: jdbc:postgresql://localhost:5433/pgcache
     username: pgcache-admin
@@ -49,6 +54,11 @@ pg-cache:
     minimum-idle: 1
     #password:
     maximum-pool-size: 1
+    data-source-properties:
+      "[prepareThreshold]": "1"
+      "[preparedStatementCacheQueries]": "256"
+      "[preparedStatementCacheSizeMiB]": "5"
+      "[reWriteBatchedInserts]": "true"
   write-datasource:
     url: jdbc:postgresql://localhost:5433/pgcache
     username: pgcache-write
@@ -56,6 +66,11 @@ pg-cache:
     minimum-idle: 1
     #password:
     maximum-pool-size: 10
+    data-source-properties:
+      "[prepareThreshold]": "1"
+      "[preparedStatementCacheQueries]": "256"
+      "[preparedStatementCacheSizeMiB]": "5"
+      "[reWriteBatchedInserts]": "true"
 
 resilience4j:
   circuitbreaker:
