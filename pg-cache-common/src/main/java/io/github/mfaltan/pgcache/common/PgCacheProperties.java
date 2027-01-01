@@ -175,10 +175,10 @@ public class PgCacheProperties {
         /**
          * Queue capacity for clear operations.
          */
-        private int clearQueueSize = Integer.MAX_VALUE;
+        private int clearQueueSize = 100;
         /**
          * Queue capacity for expired-entry eviction operations.
          */
-        private int evictExpiredQueueSize = Integer.MAX_VALUE;
+        private int evictExpiredQueueSize = 10;
     }
 }
