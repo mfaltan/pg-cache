@@ -14,15 +14,6 @@ public interface PgCacheStorage {
     void initCache(String name);
 
     /**
-     * Removes the entry for a key from a cache.
-     *
-     * @param key normalized cache key
-     * @param name cache name
-     * @return number of rows removed
-     */
-    int remove(Long key, String name);
-
-    /**
      * Removes all entries from a cache.
      *
      * @param name cache name

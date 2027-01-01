@@ -282,32 +282,6 @@ public class PgCacheStorageImpl implements PgCacheStorage {
      * {@inheritDoc}
      */
     @Override
-    public int remove(Long key, String name) {
-        log.debug(Constants.MARKER, "Removing key [{}] from cache [{}]", key, name);
-
-        var partitionName = getPartitionName(name);
-        var sql = """
-                DELETE FROM %s
-                WHERE name = ? AND key = ?
-                """.formatted(partitionName);
-
-        try (Connection conn = writeDataSource.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-
-            ps.setString(1, name);
-            ps.setLong(2, key);
-
-            return ps.executeUpdate();
-
-        } catch (SQLException e) {
-            throw new PgCacheStoreException("Failed to REMOVE cache entry", e);
-        }
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
     public void clear(String name) {
         var partitionName = getPartitionName(name);
 

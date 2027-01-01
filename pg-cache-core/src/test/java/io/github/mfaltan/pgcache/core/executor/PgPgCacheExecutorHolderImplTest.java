@@ -25,9 +25,13 @@ import static org.mockito.Mockito.when;
 class PgPgCacheExecutorHolderImplTest {
 
     private static final int GET_THREADS = 1;
-    private static final int WRITE_THREADS = 2;
+    private static final int STORE_THREADS = 2;
     private static final int CLEAR_THREADS = 3;
     private static final int EVICT_THREADS = 4;
+    private static final int EVICT_EXPIRED_THREADS = 5;
+    private static final int CLEAR_QUEUE_SIZE = 10;
+    private static final int EVICT_EXPIRED_QUEUE_SIZE = 20;
+
 
     @InjectMocks
     private PgCacheExecutorHolderImpl holder;
@@ -44,6 +48,9 @@ class PgPgCacheExecutorHolderImplTest {
         PgCacheExecutorHolderImpl spiedHolder = spy(holder);
         stubThreadsCounts();
 
+        when(asyncProperties.getClearQueueSize()).thenReturn(CLEAR_QUEUE_SIZE);
+        when(asyncProperties.getEvictExpiredQueueSize()).thenReturn(EVICT_EXPIRED_QUEUE_SIZE);
+
         doNothing().when(spiedHolder).initializeExecutor(any(ThreadPoolTaskExecutor.class));
         doNothing().when(spiedHolder).shutdownExecutor(any(ThreadPoolTaskExecutor.class));
 
@@ -53,15 +60,18 @@ class PgPgCacheExecutorHolderImplTest {
         var writeExecutor = (ThreadPoolTaskExecutor) spiedHolder.getStoreExecutor();
         var clearExecutor = (ThreadPoolTaskExecutor) spiedHolder.getClearExecutor();
         var evictExecutor = (ThreadPoolTaskExecutor) spiedHolder.getEvictExecutor();
+        var evictExpired = (ThreadPoolTaskExecutor) spiedHolder.getEvictExpiredExecutor();
+
         spiedHolder.destroy();
 
         //THEN
         verifyNoMoreInteractions(asyncProperties);
 
-        verifyExecutor(getExecutor, GET_THREADS, spiedHolder);
-        verifyExecutor(writeExecutor, WRITE_THREADS, spiedHolder);
-        verifyExecutor(clearExecutor, CLEAR_THREADS, spiedHolder);
-        verifyExecutor(evictExecutor, EVICT_THREADS, spiedHolder);
+        verifyExecutor(getExecutor, GET_THREADS, 0, spiedHolder);
+        verifyExecutor(writeExecutor, STORE_THREADS, 0, spiedHolder);
+        verifyExecutor(clearExecutor, CLEAR_THREADS, CLEAR_QUEUE_SIZE, spiedHolder);
+        verifyExecutor(evictExecutor, EVICT_THREADS, 0, spiedHolder);
+        verifyExecutor(evictExpired, EVICT_EXPIRED_THREADS, EVICT_EXPIRED_QUEUE_SIZE, spiedHolder);
     }
 
     @Test
@@ -116,9 +126,10 @@ class PgPgCacheExecutorHolderImplTest {
 
     private void stubThreadsCounts() {
         when(asyncProperties.getReadThreads()).thenReturn(GET_THREADS);
-        when(asyncProperties.getWriteThreads()).thenReturn(WRITE_THREADS);
+        when(asyncProperties.getStoreThreads()).thenReturn(STORE_THREADS);
         when(asyncProperties.getClearThreads()).thenReturn(CLEAR_THREADS);
         when(asyncProperties.getEvictThreads()).thenReturn(EVICT_THREADS);
+        when(asyncProperties.getEvictExpiredThreads()).thenReturn(EVICT_EXPIRED_THREADS);
     }
 
     @Test
@@ -139,10 +150,10 @@ class PgPgCacheExecutorHolderImplTest {
         verify(executor).shutdown();
     }
 
-    private static void verifyExecutor(ThreadPoolTaskExecutor getExecutor, int getThreads, PgCacheExecutorHolderImpl spiedHolder) {
+    private static void verifyExecutor(ThreadPoolTaskExecutor getExecutor, int getThreads, int queue, PgCacheExecutorHolderImpl spiedHolder) {
         assertThat(getExecutor.getCorePoolSize()).isEqualTo(1);
         assertThat(getExecutor.getMaxPoolSize()).isEqualTo(getThreads);
-        assertThat(getExecutor.getQueueCapacity()).isEqualTo(0);
+        assertThat(getExecutor.getQueueCapacity()).isEqualTo(queue);
         verify(spiedHolder).initializeExecutor(getExecutor);
         verify(spiedHolder).shutdownExecutor(getExecutor);
     }

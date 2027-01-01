@@ -32,10 +32,7 @@ class PgCacheStorageImplTest {
 
     private static final String TABLE = "pgcache";
     private static final String CACHE = "users";
-    private static final Long KEY = 123L;
 
-    private static final byte[] RAW_KEY = "raw".getBytes();
-    private static final byte[] VALUE = "value".getBytes();
     private static final LocalDateTime NOW = LocalDateTime.of(2025, 1, 1, 12, 0);
 
     private PgCacheStorageImpl store;
@@ -198,50 +195,6 @@ class PgCacheStorageImplTest {
 
         verify(preparedStatement).setTimestamp(1, Timestamp.valueOf(NOW));
         verify(preparedStatement).setInt(2, 11);
-        verify(preparedStatement).close();
-        verify(connection).close();
-    }
-
-
-    @Test
-    void should_remove_entry() throws Exception {
-        //GIVEN
-        var sql = """
-                DELETE FROM %s
-                WHERE name = ? AND key = ?
-                """.formatted(getPartitionName());
-
-        when(writeDataSource.getConnection()).thenReturn(connection);
-        when(connection.prepareStatement(sql)).thenReturn(preparedStatement);
-        when(preparedStatement.executeUpdate()).thenReturn(2);
-
-        //WHEN
-        var actual = store.remove(KEY, CACHE);
-
-        //THEN
-        assertThat(actual).isEqualTo(2);
-        verify(preparedStatement).setString(1, CACHE);
-        verify(preparedStatement).setLong(2, KEY);
-        verify(preparedStatement).executeUpdate();
-        verify(preparedStatement).close();
-        verify(connection).close();
-    }
-
-    @Test
-    void should_wrap_exception_when_removing_entry() throws Exception {
-        //GIVEN
-        var e = new SQLException();
-        when(writeDataSource.getConnection()).thenReturn(connection);
-        when(connection.prepareStatement(anyString())).thenReturn(preparedStatement);
-        when(preparedStatement.executeUpdate()).thenThrow(e);
-
-        //WHEN + THEN
-        assertThatThrownBy(() -> store.remove(KEY, CACHE))
-                .isInstanceOf(PgCacheStoreException.class)
-                .hasCause(e);
-
-        verify(preparedStatement).setString(1, CACHE);
-        verify(preparedStatement).setLong(2, KEY);
         verify(preparedStatement).close();
         verify(connection).close();
     }

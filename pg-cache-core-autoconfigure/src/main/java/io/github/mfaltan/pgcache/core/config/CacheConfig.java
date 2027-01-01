@@ -48,9 +48,9 @@ public class CacheConfig {
 
     @Bean
     @ConditionalOnMissingBean
-    PgCacheStorage pgCacheStore(PgCacheConfigurationProperties properties,
-                                DataSourceHolder dataSourceHolder,
-                                CurrentDateTimeProvider currentDateTimeProvider) {
+    PgCacheStorage pgCacheStorage(PgCacheConfigurationProperties properties,
+                                  DataSourceHolder dataSourceHolder,
+                                  CurrentDateTimeProvider currentDateTimeProvider) {
 
         log.info(Constants.MARKER, "Initializing pg cache store");
         var readDataSource = dataSourceHolder.getReadDataSource();
