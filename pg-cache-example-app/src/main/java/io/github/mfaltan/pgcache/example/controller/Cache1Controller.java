@@ -9,6 +9,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * Provides HTTP operations for the first example PostgreSQL cache.
+ */
 @RestController
 @RequestMapping("/cache/cache1")
 @RequiredArgsConstructor
@@ -41,5 +44,14 @@ public class Cache1Controller {
                       @RequestParam("name") String name) {
         log.info(Constants.MARKER, "Cache1 evict called for age [{}] and name [{}]", age, name);
         service.evictCache(age, name);
+    }
+
+    /**
+     * Clears the whole cache.
+     */
+    @DeleteMapping("/clear")
+    public void clear() {
+        log.info(Constants.MARKER, "Cache1 (and cache4) clear called");
+        service.clearCache();
     }
 }

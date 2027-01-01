@@ -13,6 +13,9 @@ import java.util.UUID;
 
 import static io.github.mfaltan.pgcache.common.Constants.MARKER;
 
+/**
+ * Demonstrates cached reads and evictions through the example controllers.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -83,5 +86,13 @@ public class CacheService {
     @CacheEvict(cacheManager = "simpleCacheManager", value = Constants.CACHE_3)
     public void evictCache(int age1, int age2) {
         log.info(MARKER, "[{}, {}] removed from cache3", age1, age2);
+    }
+
+    /**
+     * Clears the whole cache entries managed by this service.
+     */
+    @CacheEvict(cacheManager = "pgCacheManager", value = {Constants.CACHE_1, Constants.CACHE_4}, allEntries = true)
+    public void clearCache() {
+        log.info(MARKER, "Cache1 (and Cache 4) cleared");
     }
 }

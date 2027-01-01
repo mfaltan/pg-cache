@@ -18,14 +18,10 @@ public class ExpensiveService {
 
     @CacheEvict(cacheNames = "cache1")
     public String evict(String input) {
-        return "evict-" + input + "-" + counter.incrementAndGet();
+        return "evict-" + input;
     }
 
     @CacheEvict(cacheNames = "cache1", allEntries = true)
     public void evictAll() {
-    }
-
-    public int getInvocationCount() {
-        return counter.get();
     }
 }

@@ -57,10 +57,16 @@ public class PgCacheProperties {
     private final DataSourceProperties writeDataSource = new DataSourceProperties();
     private final DataSourceProperties adminDatasource = new DataSourceProperties();
 
+    /**
+     * Per-cache TTL and disabled-state configuration.
+     */
     @Getter
     @Setter
     public static class CacheProperties implements StoreProperties {
 
+        /**
+         * Disables caching for this cache.
+         */
         private boolean disabled;
         /**
          * TTL in seconds (optional, falls back to default)
@@ -68,26 +74,97 @@ public class PgCacheProperties {
         private Integer ttlSeconds;
     }
 
+    /**
+     * JDBC pool settings for a read, write, or administrative data source.
+     */
     @Getter
     @Setter
     public static class DataSourceProperties {
+        /**
+         * JDBC connection URL.
+         */
         private String url;
+        /**
+         * JDBC username.
+         */
         private String username;
+        /**
+         * JDBC password.
+         */
         private String password;
+        /**
+         * Fully qualified JDBC driver class name.
+         */
         private String driverClassName = "org.postgresql.Driver";
+        /**
+         * Maximum pool size.
+         */
         private int maximumPoolSize = 10;
+        /**
+         * Minimum number of idle connections.
+         */
         private int minimumIdle;
+        /**
+         * Maximum wait for a connection, in milliseconds.
+         */
         private long connectionTimeoutMs = 30000;
+        /**
+         * Maximum idle time, in milliseconds.
+         */
         private long idleTimeoutMs = 600000;
+        /**
+         * Maximum connection lifetime, in milliseconds.
+         */
         private long maxLifetimeMs = 1800000;
     }
 
+    /**
+     * Thread, queue, and batch-drain settings for cache operations.
+     */
     @Getter
     @Setter
     public static class AsyncProperties {
-        private int writeThreads = 10;
-        private int writeQueue = 100;
-        private int clearThreads = 10;
-        private int clearQueue = 100;
+        /**
+         * Number of read batch worker threads.
+         */
+        private int readThreads = 2;
+        /**
+         * Number of store batch worker threads.
+         */
+        private int storeThreads = 2;
+        /**
+         * Number of clear-operation threads.
+         */
+        private int clearThreads = 1;
+        /**
+         * Number of eviction batch worker threads.
+         */
+        private int evictThreads = 1;
+        /**
+         * Number of expired-entry eviction threads.
+         */
+        private int evictExpiredThreads = 1;
+
+        /**
+         * Maximum number of read entries drained per batch.
+         */
+        private int readDrainSize = 20;
+        /**
+         * Maximum number of store entries drained per batch.
+         */
+        private int storeDrainSize = 20;
+        /**
+         * Maximum number of eviction entries drained per batch.
+         */
+        private int evictDrainSize = 20;
+
+        /**
+         * Queue capacity for clear operations.
+         */
+        private int clearQueueSize = Integer.MAX_VALUE;
+        /**
+         * Queue capacity for expired-entry eviction operations.
+         */
+        private int evictExpiredQueueSize = Integer.MAX_VALUE;
     }
 }

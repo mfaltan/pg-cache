@@ -14,6 +14,9 @@ import java.util.stream.IntStream;
 
 import static io.github.mfaltan.pgcache.common.Constants.MARKER;
 
+/**
+ * Generates example values and demonstrates cacheable external calls.
+ */
 @Component
 @Slf4j
 public class ExternalClient {
@@ -54,8 +57,6 @@ public class ExternalClient {
 
     /**
      * Generates UUID data for a cache entry keyed by two age values.
-     * <p>
-     * Replace simpleCacheManager to PgCacheManager to test behaviour of unconfigured cache
      *
      * @param age  first age key
      * @param age2 second age key

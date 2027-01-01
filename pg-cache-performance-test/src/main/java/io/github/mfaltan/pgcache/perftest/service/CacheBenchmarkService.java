@@ -19,6 +19,9 @@ import java.util.concurrent.Executors;
 
 import static io.github.mfaltan.pgcache.perftest.Constants.CACHE_1;
 
+/**
+ * Runs cache benchmark phases for pg-cache and Redis.
+ */
 @RequiredArgsConstructor
 @Service
 @Slf4j

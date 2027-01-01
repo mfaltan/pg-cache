@@ -1,7 +1,6 @@
 package io.github.mfaltan.pgcache.core;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.github.mfaltan.pgcache.core.executor.CacheExecutorHolder;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerConfiguration;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheSerializerString;
 import io.github.mfaltan.pgcache.metrics.NoOpPgCacheMetricsFactory;
@@ -12,8 +11,6 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Primary;
-
-import java.util.concurrent.Executor;
 
 @SpringBootConfiguration
 @ComponentScan(basePackages = {"io.github.mfaltan.pgcache.core"})
@@ -42,21 +39,5 @@ public class TestBootstrap {
     @Bean
     PgCacheMetricsFactory pgCacheMetricsFactory() {
         return new NoOpPgCacheMetricsFactory();
-    }
-
-    @Bean
-    @Primary
-    CacheExecutorHolder pgCacheExecutorHolder() {
-        return new CacheExecutorHolder() {
-            @Override
-            public Executor getWriteExecutor() {
-                return Runnable::run;
-            }
-
-            @Override
-            public Executor getClearExecutor() {
-                return Runnable::run;
-            }
-        };
     }
 }

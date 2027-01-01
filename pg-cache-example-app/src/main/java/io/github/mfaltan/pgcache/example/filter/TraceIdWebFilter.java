@@ -12,6 +12,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.UUID;
 
+/**
+ * Adds a trace ID to request logging context and HTTP responses.
+ */
 @Component
 public class TraceIdWebFilter extends OncePerRequestFilter {
 

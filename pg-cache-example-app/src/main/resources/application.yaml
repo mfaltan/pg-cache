@@ -28,10 +28,13 @@ pg-cache:
       ttl-seconds: 5
     cache2:
       disabled: true # switch to false to test
+    cache4:
+      ttl-seconds: 10
 
   async:
-    writeThreads: 3
-    clearThreads: 2
+    storeThreads: 2
+    getThreads: 2
+    evictThreads: 2
 
 #purely optional, can be taken automatically from spring.datasource
 #  datasource:
@@ -73,4 +76,6 @@ resilience4j:
         failureRateThreshold: 100
         waitDurationInOpenState: 60s
       pg-cache-cache2:
+        baseConfig: pg-cache
+      pg-cache-cache4:
         baseConfig: pg-cache

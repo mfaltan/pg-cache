@@ -1,5 +1,8 @@
 package io.github.mfaltan.pgcache.resilience;
 
+/**
+ * Creates resilience strategies for named caches.
+ */
 public interface CacheResilienceFactory {
 
     /**

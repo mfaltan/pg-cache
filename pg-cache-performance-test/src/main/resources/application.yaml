@@ -55,7 +55,7 @@ pg-cache:
     connectionTimeoutMs: 2000
     minimum-idle: 1
     #password:
-    maximum-pool-size: 4
+    maximum-pool-size: 10
 
 resilience4j:
   circuitbreaker:

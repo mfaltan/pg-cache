@@ -31,6 +31,11 @@ public class HikariDataSourceFactory {
         config.setIdleTimeout(props.getIdleTimeoutMs());
         config.setMaxLifetime(props.getMaxLifetimeMs());
 
+        config.addDataSourceProperty("prepareThreshold", "1");
+        config.addDataSourceProperty("preparedStatementCacheQueries", "256");
+        config.addDataSourceProperty("preparedStatementCacheSizeMiB", "5");
+        config.addDataSourceProperty("reWriteBatchedInserts", "true");
+
         return new HikariDataSource(config);
     }
 

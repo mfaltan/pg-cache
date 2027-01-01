@@ -5,6 +5,9 @@ import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/**
+ * Spring-bound configuration properties for pg-cache.
+ */
 @ConfigurationProperties(prefix = "pg-cache")
 @Getter
 @Setter

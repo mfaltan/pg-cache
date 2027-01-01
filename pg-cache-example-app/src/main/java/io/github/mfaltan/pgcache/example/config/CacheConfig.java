@@ -35,6 +35,7 @@ public class CacheConfig {
         return PgCacheSerializerConfiguration.builder()
                                              .serializerConfiguration(Constants.CACHE_1, customValueSerializer)
                                              .serializerConfiguration(Constants.CACHE_2, customKeySerializer, customValueSerializer)
+                                             .serializerConfiguration(Constants.CACHE_4, customValueSerializer)
                                              .build();
     }
 }

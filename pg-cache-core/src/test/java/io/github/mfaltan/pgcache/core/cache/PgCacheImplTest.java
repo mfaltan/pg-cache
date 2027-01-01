@@ -5,12 +5,16 @@ import com.google.common.hash.HashFunction;
 import com.google.common.hash.Hashing;
 import io.github.mfaltan.pgcache.common.PgCacheProperties;
 import io.github.mfaltan.pgcache.common.PgCacheProperties.CacheProperties;
+import io.github.mfaltan.pgcache.core.batch.PgBatchService;
 import io.github.mfaltan.pgcache.core.cache.PgCacheNoOp.Type;
 import io.github.mfaltan.pgcache.core.domain.CacheEntry;
-import io.github.mfaltan.pgcache.core.executor.CacheExecutorHolder;
+import io.github.mfaltan.pgcache.core.domain.PgBatchEvictEntry;
+import io.github.mfaltan.pgcache.core.domain.PgBatchReadEntry;
+import io.github.mfaltan.pgcache.core.domain.PgBatchStoreEntry;
+import io.github.mfaltan.pgcache.core.executor.PgCacheExecutorHolder;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheKeySerializer;
 import io.github.mfaltan.pgcache.core.serializer.PgCacheValueSerializer;
-import io.github.mfaltan.pgcache.core.store.PgCacheStore;
+import io.github.mfaltan.pgcache.core.store.PgCacheStorage;
 import io.github.mfaltan.pgcache.metrics.PgCacheMetrics;
 import io.github.mfaltan.pgcache.resilience.CacheResilience;
 import org.assertj.core.api.Assertions;
@@ -20,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentMatcher;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
@@ -39,6 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
@@ -65,9 +71,11 @@ class PgCacheImplTest {
     private PgCacheImpl cache;
 
     @Mock
-    private PgCacheStore store;
+    private PgBatchService batchService;
     @Mock
-    private CacheExecutorHolder executorHolder;
+    private PgCacheStorage store;
+    @Mock
+    private PgCacheExecutorHolder executorHolder;
     @Mock
     private CacheResilience cacheResilience;
     @Mock
@@ -106,7 +114,7 @@ class PgCacheImplTest {
         when(properties.getAsyncGetTimeout()).thenReturn(ASYNC_GET_TIMEOUT);
         when(properties.getAsyncGetWithLoaderTimeout()).thenReturn(ASYNC_GET_LOADER_TIMEOUT);
 
-        cache = new PgCacheImpl(CACHE_NAME, store, executorHolder, cacheResilience, metrics, keySerializer, valueSerializer, properties);
+        cache = new PgCacheImpl(CACHE_NAME, batchService, store, executorHolder, cacheResilience, metrics, keySerializer, valueSerializer, properties);
     }
 
     @AfterEach
@@ -217,12 +225,12 @@ class PgCacheImplTest {
         var spiedCache = spy(cache);
         doReturn(null).when(spiedCache).get(KEY);
         when(valueLoader.call()).thenThrow(e);
-        doThrow(new IllegalStateException("metrics unavailable")).when(metrics).fail();
+        doThrow(new IllegalStateException("metrics unavailable")).when(metrics).fail(1);
 
         //WHEN + THEN
         assertThatThrownBy(() -> spiedCache.get(KEY, valueLoader)).isInstanceOf(Cache.ValueRetrievalException.class)
                                                                   .hasCause(e);
-        verify(metrics).fail();
+        verify(metrics).fail(1);
     }
 
     @Test
@@ -231,10 +239,8 @@ class PgCacheImplTest {
         var spiedCache = spy(cache);
         doReturn(cacheNoOp).when(spiedCache).getCacheNoOp();
         doNothing().when(spiedCache).putInternal(KEY, VALUE_1);
-        when(executorHolder.getWriteExecutor()).thenReturn(executor);
 
         stubCacheResilienceRun();
-        stubExecutor();
 
         //WHEN
         spiedCache.put(KEY, VALUE_1);
@@ -244,47 +250,19 @@ class PgCacheImplTest {
     }
 
     @Test
-    void should_ignore_rejected_put() {
-        var spiedCache = spy(cache);
-        when(executorHolder.getWriteExecutor()).thenReturn(executor);
-        doThrow(new IllegalStateException("metrics unavailable")).when(metrics).fail();
-        rejectExecutor();
-
-        assertThatCode(() -> spiedCache.put(KEY, VALUE_1)).doesNotThrowAnyException();
-
-        verify(executorHolder).getWriteExecutor();
-        verify(executor).execute(any(Runnable.class));
-        verify(metrics).fail();
-    }
-
-    @Test
     void should_evict_key() {
         //GIVEN
         var spiedCache = spy(cache);
         doReturn(cacheNoOp).when(spiedCache).getCacheNoOp();
         doNothing().when(spiedCache).evictInternal(KEY);
-        when(executorHolder.getWriteExecutor()).thenReturn(executor);
 
         stubCacheResilienceRun();
-        stubExecutor();
 
         //WHEN
         spiedCache.evict(KEY);
 
         //THEN
         verify(cacheNoOp).evict(KEY);
-    }
-
-    @Test
-    void should_ignore_rejected_evict() {
-        var spiedCache = spy(cache);
-        when(executorHolder.getWriteExecutor()).thenReturn(executor);
-        rejectExecutor();
-
-        assertThatCode(() -> spiedCache.evict(KEY)).doesNotThrowAnyException();
-
-        verify(executorHolder).getWriteExecutor();
-        verify(executor).execute(any(Runnable.class));
     }
 
     @Test
@@ -303,7 +281,7 @@ class PgCacheImplTest {
         //THEN
         verify(cacheNoOp).clear();
         verify(store).clear(CACHE_NAME);
-        verify(metrics).clear();
+        verify(metrics).clear(1);
     }
 
     @Test
@@ -358,7 +336,7 @@ class PgCacheImplTest {
 
         var spiedCache = spy(cache);
         doReturn(cacheNoOp).when(spiedCache).getCacheNoOp();
-        when(executorHolder.getWriteExecutor()).thenReturn(executor);
+        when(executorHolder.getEvictExpiredExecutor()).thenReturn(executor);
 
         stubCacheResilienceRun();
         stubExecutor();
@@ -375,12 +353,12 @@ class PgCacheImplTest {
     @Test
     void should_ignore_rejected_expired_entry_eviction() {
         int limit = 22;
-        when(executorHolder.getWriteExecutor()).thenReturn(executor);
+        when(executorHolder.getEvictExpiredExecutor()).thenReturn(executor);
         rejectExecutor();
 
         assertThatCode(() -> cache.evictExpired(limit)).doesNotThrowAnyException();
 
-        verify(executorHolder).getWriteExecutor();
+        verify(executorHolder).getEvictExpiredExecutor();
         verify(executor).execute(any(Runnable.class));
     }
 
@@ -406,18 +384,18 @@ class PgCacheImplTest {
             hashing.when(Hashing::murmur3_128).thenReturn(hashFunction);
             when(hashFunction.hashBytes(KEY_BYTES)).thenReturn(hashCode);
             when(hashCode.asLong()).thenReturn(KEY_LONG);
-            when(store.get(KEY_LONG, CACHE_NAME)).thenReturn(cacheEntry);
+            stubGetAdding(cacheEntry);
             when(cacheEntry.value()).thenReturn(KEY_BYTES);
             when(valueSerializer.deserialize(KEY_BYTES)).thenReturn(VALUE_1);
             when(cacheEntry.normalizedKey()).thenReturn(KEY_BYTES);
-            doThrow(new IllegalStateException("metrics unavailable")).when(metrics).hit();
+            doThrow(new IllegalStateException("metrics unavailable")).when(metrics).hit(1);
 
             var actual = cache.getInternal(rawKey);
 
             //THEN returns wrapper with correct value
             assertThat(actual).isNotNull();
             assertThat(actual.get()).isEqualTo(VALUE_1);
-            verify(metrics).hit();
+            verify(metrics).hit(1);
         }
     }
 
@@ -431,13 +409,12 @@ class PgCacheImplTest {
             hashing.when(Hashing::murmur3_128).thenReturn(hashFunction);
             when(hashFunction.hashBytes(KEY_BYTES)).thenReturn(hashCode);
             when(hashCode.asLong()).thenReturn(KEY_LONG);
-            when(store.get(KEY_LONG, CACHE_NAME)).thenReturn(null);
-
+            stubGetAdding(null);
             var actual = cache.getInternal(rawKey);
 
             //THEN return null wrapper, because nothing was cached
             assertThat(actual).isNull();
-            verify(metrics).miss();
+            verify(metrics).miss(1);
         }
     }
 
@@ -451,7 +428,7 @@ class PgCacheImplTest {
             hashing.when(Hashing::murmur3_128).thenReturn(hashFunction);
             when(hashFunction.hashBytes(KEY_BYTES)).thenReturn(hashCode);
             when(hashCode.asLong()).thenReturn(KEY_LONG);
-            when(store.get(KEY_LONG, CACHE_NAME)).thenReturn(cacheEntry);
+            stubGetAdding(cacheEntry);
             when(cacheEntry.value()).thenReturn(null);
             when(cacheEntry.normalizedKey()).thenReturn(KEY_BYTES);
 
@@ -473,16 +450,17 @@ class PgCacheImplTest {
             hashing.when(Hashing::murmur3_128).thenReturn(hashFunction);
             when(hashFunction.hashBytes(KEY_BYTES)).thenReturn(hashCode);
             when(hashCode.asLong()).thenReturn(KEY_LONG);
-            when(store.get(KEY_LONG, CACHE_NAME)).thenReturn(cacheEntry);
+            stubGetAdding(cacheEntry);
             when(cacheEntry.normalizedKey()).thenReturn(null);
 
             var actual = cache.getInternal(rawKey);
 
             //THEN returns null wrapper, because cached key is different from requested, despite their hashes are the same
             assertThat(actual).isNull();
-            verify(metrics).miss();
+            verify(metrics).collision(1);
         }
     }
+
 
     @Test
     void should_return_correct_cached_value_internal_typed() {
@@ -532,7 +510,10 @@ class PgCacheImplTest {
         spiedCache.putInternal(KEY, VALUE_1);
 
         //THEN returns value (not wrapper) with correct null
-        verify(store).put(KEY_LONG, entry, TTL_SECONDS, CACHE_NAME);
+        verify(batchService).add(argThat((ArgumentMatcher<PgBatchStoreEntry>) argument -> CACHE_NAME.equals(argument.name())
+                && KEY_LONG.equals(argument.key())
+                && entry.equals(argument.entry())
+                && TTL_SECONDS.equals(argument.ttlSeconds())));
     }
 
     @Test
@@ -541,27 +522,12 @@ class PgCacheImplTest {
         var spiedCache = spy(cache);
         doReturn(KEY_BYTES).when(spiedCache).normalizeKey(KEY);
         doReturn(KEY_LONG).when(spiedCache).generateKey(KEY_BYTES);
-        when(store.remove(KEY_LONG, CACHE_NAME)).thenReturn(2);
 
         //WHEN
         spiedCache.evictInternal(KEY);
 
         //THEN
-        verify(store).remove(KEY_LONG, CACHE_NAME);
-        verify(metrics).evict(2);
-    }
-
-    @Test
-    void should_ignore_metric_failure_during_manual_eviction() {
-        var spiedCache = spy(cache);
-        doReturn(KEY_BYTES).when(spiedCache).normalizeKey(KEY);
-        doReturn(KEY_LONG).when(spiedCache).generateKey(KEY_BYTES);
-        when(store.remove(KEY_LONG, CACHE_NAME)).thenReturn(1);
-        doThrow(new IllegalStateException("metrics unavailable")).when(metrics).evict(1);
-
-        assertThatCode(() -> spiedCache.evictInternal(KEY)).doesNotThrowAnyException();
-
-        verify(metrics).evict(1);
+        verify(batchService).add(argThat((ArgumentMatcher<PgBatchEvictEntry>) argument -> KEY_LONG.equals(argument.key()) && CACHE_NAME.equals(argument.name())));
     }
 
     @Test
@@ -633,5 +599,15 @@ class PgCacheImplTest {
 
     private void rejectExecutor() {
         doThrow(new TaskRejectedException("queue full")).when(executor).execute(any(Runnable.class));
+    }
+
+    private void stubGetAdding(CacheEntry cacheEntry) {
+        doAnswer(invocation -> {
+            var batchEntry = (PgBatchReadEntry) invocation.getArgument(0);
+            assertThat(batchEntry.name()).isEqualTo(CACHE_NAME);
+            assertThat(batchEntry.key()).isEqualTo(KEY_LONG);
+            batchEntry.value().complete(cacheEntry);
+            return null;
+        }).when(batchService).add(any(PgBatchReadEntry.class));
     }
 }

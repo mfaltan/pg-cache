@@ -22,7 +22,7 @@ public class PgCacheSerializerListUuid implements PgCacheValueSerializer<List<UU
 
     /** {@inheritDoc} */
     @Override
-    @SneakyThrows //just test purposes
+    @SneakyThrows
     public byte[] serializeValue(List<UUID> value) {
         log.info("Called custom serializer.serialize");
         return mapper.writeValueAsBytes(value);
@@ -30,7 +30,7 @@ public class PgCacheSerializerListUuid implements PgCacheValueSerializer<List<UU
 
     /** {@inheritDoc} */
     @Override
-    @SneakyThrows //just test purposes
+    @SneakyThrows
     public List<UUID> deserialize(byte[] bytes) {
         log.info("Called custom serializer.deserialize");
         return mapper.readValue(bytes, valueType);
