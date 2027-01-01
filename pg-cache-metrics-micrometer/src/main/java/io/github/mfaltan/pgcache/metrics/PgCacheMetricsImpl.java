@@ -3,6 +3,12 @@ package io.github.mfaltan.pgcache.metrics;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 
+/**
+ * Micrometer implementation of cache metrics.
+ *
+ * <p>Counters are registered under {@value #NAME} with {@value #CACHE_TAG} and
+ * {@value #EVENT_TAG} tags.</p>
+ */
 public class PgCacheMetricsImpl implements PgCacheMetrics {
 
     protected static final String NAME = "pg.cache";
@@ -18,6 +24,12 @@ public class PgCacheMetricsImpl implements PgCacheMetrics {
     private final Counter clearCounter;
     private final Counter failureCounter;
 
+    /**
+     * Creates metrics counters for the named cache.
+     *
+     * @param cacheName cache name used in the cache tag
+     * @param meterRegistry registry that receives the counters
+     */
     public PgCacheMetricsImpl(String cacheName, MeterRegistry meterRegistry) {
         this.hitCounter = counter(meterRegistry, cacheName, Event.HIT);
         this.missCounter = counter(meterRegistry, cacheName, Event.MISS);
@@ -29,6 +41,9 @@ public class PgCacheMetricsImpl implements PgCacheMetrics {
         this.failureCounter = counter(meterRegistry, cacheName, Event.FAIL);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void evict(int count) {
         if (count > 0) {
@@ -36,6 +51,9 @@ public class PgCacheMetricsImpl implements PgCacheMetrics {
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void evictExpired(int count) {
         if (count > 0) {
@@ -43,21 +61,33 @@ public class PgCacheMetricsImpl implements PgCacheMetrics {
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void hit(int count) {
         increment(hitCounter, count);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void miss(int count) {
         increment(missCounter, count);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void upsert(int count) {
         increment(upsertCounter, count);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void collision(int count) {
         increment(collisionCounter, count);

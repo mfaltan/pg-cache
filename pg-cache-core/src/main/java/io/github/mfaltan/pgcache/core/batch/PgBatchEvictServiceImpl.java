@@ -10,9 +10,20 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 
+/**
+ * Queues eviction entries and dispatches eviction batches to the configured executor.
+ */
 @Slf4j
 public class PgBatchEvictServiceImpl extends AbstractPgBatchService<PgBatchEvictEntry> implements PgBatchEvictService {
 
+    /**
+     * Creates an eviction batch service.
+     *
+     * @param executorHolder executor owner
+     * @param executorService queue-worker executor
+     * @param store cache storage implementation
+     * @param asyncProperties eviction batch-drain configuration
+     */
     public PgBatchEvictServiceImpl(PgCacheExecutorHolder executorHolder,
                                    ExecutorService executorService,
                                    PgCacheStorage store,

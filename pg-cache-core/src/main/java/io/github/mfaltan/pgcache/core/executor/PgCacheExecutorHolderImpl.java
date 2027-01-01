@@ -11,6 +11,9 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.util.concurrent.Executor;
 
+/**
+ * Creates and owns the executors used by asynchronous cache operations.
+ */
 @Slf4j
 @RequiredArgsConstructor
 public class PgCacheExecutorHolderImpl implements PgCacheExecutorHolder {

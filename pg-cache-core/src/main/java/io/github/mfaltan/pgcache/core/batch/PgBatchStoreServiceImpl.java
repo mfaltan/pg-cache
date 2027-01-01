@@ -10,9 +10,20 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 
+/**
+ * Queues store entries and dispatches store batches to the configured executor.
+ */
 @Slf4j
 public class PgBatchStoreServiceImpl extends AbstractPgBatchService<PgBatchStoreEntry> implements PgBatchStoreService {
 
+    /**
+     * Creates a store batch service.
+     *
+     * @param executorHolder executor owner
+     * @param executorService queue-worker executor
+     * @param store cache storage implementation
+     * @param asyncProperties store batch-drain configuration
+     */
     public PgBatchStoreServiceImpl(PgCacheExecutorHolder executorHolder,
                                    ExecutorService executorService,
                                    PgCacheStorage store,

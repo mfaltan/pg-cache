@@ -3,6 +3,9 @@ package io.github.mfaltan.pgcache.core.cache;
 import io.github.mfaltan.pgcache.metrics.PgCacheMetrics;
 import io.github.mfaltan.pgcache.resilience.CacheResilience;
 
+/**
+ * Creates cache instances for the configured cache names.
+ */
 public interface PgCacheFactory {
 
     /**

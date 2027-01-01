@@ -122,8 +122,17 @@ public class PgCacheNoOp implements PgCache {
         log.debug(Constants.MARKER, "Cache [{}] [{}] disabled, not evicting [{}]", name, type, limit);
     }
 
+    /**
+     * Reason a cache bypasses storage.
+     */
     public enum Type {
+        /**
+         * The cache is permanently disabled by configuration.
+         */
         PERMANENTLY,
+        /**
+         * The cache is temporarily unavailable or is not configured.
+         */
         TEMPORARILY
     }
 }

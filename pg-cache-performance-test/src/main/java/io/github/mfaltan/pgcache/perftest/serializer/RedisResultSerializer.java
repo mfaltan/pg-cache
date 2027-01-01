@@ -18,14 +18,14 @@ public class RedisResultSerializer implements RedisSerializer<List<UUID>> {
 
     /** {@inheritDoc} */
     @Override
-    @SneakyThrows //just test purposes
+    @SneakyThrows
     public byte[] serialize(@Nullable List<UUID> value) throws SerializationException {
         return mapper.writeValueAsBytes(value);
     }
 
     /** {@inheritDoc} */
     @Override
-    @SneakyThrows //just test purposes
+    @SneakyThrows
     public @Nullable List<UUID> deserialize(byte @Nullable [] bytes) throws SerializationException {
         return mapper.readValue(bytes,  new TypeReference<>() {
         });

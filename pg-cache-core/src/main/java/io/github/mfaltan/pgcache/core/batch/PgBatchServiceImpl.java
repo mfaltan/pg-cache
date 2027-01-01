@@ -5,6 +5,9 @@ import io.github.mfaltan.pgcache.core.domain.PgBatchReadEntry;
 import io.github.mfaltan.pgcache.core.domain.PgBatchStoreEntry;
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Routes typed batch entries to the read, store, and eviction services.
+ */
 @RequiredArgsConstructor
 public class PgBatchServiceImpl implements PgBatchService {
     private final PgBatchReadService pgBatchReadService;

@@ -29,6 +29,9 @@ import static io.github.mfaltan.pgcache.core.cache.PgCacheNoOp.Type.PERMANENTLY;
 import static io.github.mfaltan.pgcache.core.cache.PgCacheNoOp.Type.TEMPORARILY;
 import static java.util.Collections.unmodifiableSet;
 
+/**
+ * Spring CacheManager implementation that initializes configured pg-cache instances.
+ */
 @Slf4j
 @RequiredArgsConstructor
 public class PgCacheManager implements CacheManager {

@@ -18,6 +18,11 @@ import java.util.concurrent.Executor;
 import org.springframework.core.task.TaskRejectedException;
 import io.github.mfaltan.pgcache.core.domain.PgBatchMetricsHolder;
 
+/**
+ * Base queue and worker lifecycle for a typed batch operation.
+ *
+ * @param <T> batch entry type
+ */
 @RequiredArgsConstructor(access = AccessLevel.PROTECTED)
 @Slf4j
 public abstract class AbstractPgBatchService<T> {
@@ -30,15 +35,26 @@ public abstract class AbstractPgBatchService<T> {
 
     private volatile boolean stopping = false;
 
+    /**
+     * Queues one entry for the next batch.
+     *
+     * @param entry entry to enqueue
+     */
     public void add(T entry) {
         batchEntryQueue.add(entry);
     }
 
+    /**
+     * Starts the queue worker.
+     */
     @PostConstruct
     void start() {
         executorService.submit(this::process);
     }
 
+    /**
+     * Stops the queue worker and waits briefly for termination.
+     */
     @PreDestroy
     void shutdown() {
         stopping = true;
@@ -53,6 +69,9 @@ public abstract class AbstractPgBatchService<T> {
         }
     }
 
+    /**
+     * Drains queued entries and dispatches them in batches.
+     */
     protected void process() {
         while (!stopping && !Thread.currentThread().isInterrupted()) {
             try {
@@ -68,8 +87,20 @@ public abstract class AbstractPgBatchService<T> {
         log.info(Constants.MARKER, "Batch worker terminated");
     }
 
+    /**
+     * Processes a batch of entries.
+     *
+     * @param entries entries to process
+     */
     protected abstract void processEntries(List<T> entries);
 
+    /**
+     * Executes a batch and invokes a rejection callback when submission fails.
+     *
+     * @param executor executor used to submit the batch
+     * @param task batch-processing task
+     * @param onRejected callback for rejected submissions
+     */
     protected void executeBatch(Executor executor, Runnable task, Runnable onRejected) {
         try {
             executor.execute(task);
@@ -79,6 +110,12 @@ public abstract class AbstractPgBatchService<T> {
         }
     }
 
+    /**
+     * Safely records a batch failure metric.
+     *
+     * @param entry entry containing metric callbacks
+     * @param count number of failures
+     */
     protected static void failBatchMetrics(PgBatchMetricsHolder entry, int count) {
         try {
             entry.metrics().fail().accept(count);

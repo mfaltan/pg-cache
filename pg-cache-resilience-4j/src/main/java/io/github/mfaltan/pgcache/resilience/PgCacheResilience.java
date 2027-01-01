@@ -8,6 +8,9 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.util.function.Supplier;
 
+/**
+ * Resilience implementation backed by a Resilience4j circuit breaker.
+ */
 @Slf4j
 @RequiredArgsConstructor
 public class PgCacheResilience implements CacheResilience {
@@ -24,7 +27,7 @@ public class PgCacheResilience implements CacheResilience {
         } catch (CallNotPermittedException e) {
             return fallback.get();
         } catch (Exception e) {
-            // real failure → log warning
+            // real failure â†’ log warning
             log.warn(Constants.MARKER, "Cache backend failure, caught by circuit breaker. Executing fallback method.", e);
             return fallback.get();
         }
@@ -40,7 +43,7 @@ public class PgCacheResilience implements CacheResilience {
         } catch (CallNotPermittedException e) {
             fallback.run();
         } catch (Exception e) {
-            // real failure → log warning
+            // real failure â†’ log warning
             log.warn(Constants.MARKER, "Cache backend failure, caught by circuit breaker. Executing fallback method.", e);
             fallback.run();
         }

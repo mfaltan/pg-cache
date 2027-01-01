@@ -5,6 +5,12 @@ import lombok.Builder;
 
 import java.util.Arrays;
 
+/**
+ * Serialized cache entry containing the normalized key and value.
+ *
+ * @param normalizedKey serialized key used to verify hash-key matches
+ * @param value serialized cached value
+ */
 @Builder
 public record CacheEntry (
 

@@ -6,6 +6,9 @@ import io.github.mfaltan.pgcache.metrics.config.PgCacheMetricsUnavailableConfigu
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.Import;
 
+/**
+ * Imports metrics configurations and selects no-op or Micrometer beans.
+ */
 @AutoConfiguration(
         afterName = {
                 "org.springframework.boot.micrometer.metrics.autoconfigure.MetricsAutoConfiguration",

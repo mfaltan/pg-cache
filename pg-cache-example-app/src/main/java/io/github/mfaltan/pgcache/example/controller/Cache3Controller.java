@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Provides HTTP operations for the third example cache.
+ */
 @RestController
 @RequestMapping("/cache/cache3")
 @RequiredArgsConstructor

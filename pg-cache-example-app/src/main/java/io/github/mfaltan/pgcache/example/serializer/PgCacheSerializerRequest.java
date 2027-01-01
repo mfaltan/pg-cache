@@ -7,6 +7,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Serializes example cache requests as JSON.
+ */
 @Slf4j
 @RequiredArgsConstructor
 public class PgCacheSerializerRequest implements PgCacheKeySerializer {
@@ -14,7 +17,7 @@ public class PgCacheSerializerRequest implements PgCacheKeySerializer {
 
     /** {@inheritDoc} */
     @Override
-    @SneakyThrows //just test purposes
+    @SneakyThrows
     public byte[] serializeKey(Object key) {
         log.info("Called custom serializer.serialize");
         return mapper.writeValueAsBytes((CacheRequest) key);

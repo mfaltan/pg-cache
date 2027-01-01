@@ -29,6 +29,9 @@ import java.util.Set;
 
 import static io.github.mfaltan.pgcache.common.Constants.MARKER;
 
+/**
+ * PostgreSQL implementation of cache storage and batch operations.
+ */
 @Slf4j
 @EqualsAndHashCode
 public class PgCacheStorageImpl implements PgCacheStorage {
@@ -53,7 +56,7 @@ public class PgCacheStorageImpl implements PgCacheStorage {
         this.writeDataSource = writeDataSource;
         this.adminDataSource = adminDataSource;
         this.timeProvider = timeProvider;
-        this.tableName = tableName; //add suffix when there is DB breaking change
+        this.tableName = tableName;
     }
 
     /**
