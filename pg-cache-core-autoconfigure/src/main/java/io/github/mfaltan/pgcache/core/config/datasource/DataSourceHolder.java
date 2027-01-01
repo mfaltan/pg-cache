@@ -63,7 +63,7 @@ public class DataSourceHolder {
         }
     }
 
-    private @NonNull DataSourceProperties createSpringDataSourceProperties(DataSourceProperties rds) {
+    @NonNull DataSourceProperties createSpringDataSourceProperties(DataSourceProperties rds) {
         DataSourceProperties readProp = new DataSourceProperties();
         readProp.setUrl(springDsProperties.getUrl());
         readProp.setUsername(springDsProperties.getUsername());
@@ -74,6 +74,7 @@ public class DataSourceHolder {
         readProp.setIdleTimeoutMs(rds.getIdleTimeoutMs());
         readProp.setMaxLifetimeMs(rds.getMaxLifetimeMs());
         readProp.setConnectionTimeoutMs(rds.getConnectionTimeoutMs());
+        readProp.getDataSourceProperties().putAll(rds.getDataSourceProperties());
         return readProp;
     }
 }
