@@ -66,7 +66,7 @@ public class PgCacheExecutorHolderImpl implements PgCacheExecutorHolder {
         }
 
         if (evictExpiredExecutor != null) {
-            log.info(Constants.MARKER, "Shutting down evict executor");
+            log.info(Constants.MARKER, "Shutting down evict expired executor");
             shutdownExecutor(evictExpiredExecutor);
         }
     }

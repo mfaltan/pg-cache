@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Executor;
+import org.springframework.core.task.TaskRejectedException;
+import io.github.mfaltan.pgcache.core.domain.PgBatchMetricsHolder;
 
 @RequiredArgsConstructor(access = AccessLevel.PROTECTED)
 @Slf4j
@@ -66,4 +69,21 @@ public abstract class AbstractPgBatchService<T> {
     }
 
     protected abstract void processEntries(List<T> entries);
+
+    protected void executeBatch(Executor executor, Runnable task, Runnable onRejected) {
+        try {
+            executor.execute(task);
+        } catch (TaskRejectedException e) {
+            onRejected.run();
+            log.warn(Constants.MARKER, "Batch execution was rejected", e);
+        }
+    }
+
+    protected static void failBatchMetrics(PgBatchMetricsHolder entry, int count) {
+        try {
+            entry.metrics().fail().accept(count);
+        } catch (RuntimeException e) {
+            log.warn("Failed to record batch failure metrics", e);
+        }
+    }
 }

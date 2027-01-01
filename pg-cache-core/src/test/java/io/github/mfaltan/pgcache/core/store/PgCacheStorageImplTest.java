@@ -1,6 +1,8 @@
 package io.github.mfaltan.pgcache.core.store;
 
 import io.github.mfaltan.pgcache.core.domain.CacheEntry;
+import io.github.mfaltan.pgcache.core.domain.PgBatchRead;
+import io.github.mfaltan.pgcache.core.domain.PgBatchReadEntry;
 import io.github.mfaltan.pgcache.core.exception.PgCacheStoreException;
 import io.github.mfaltan.pgcache.core.util.CurrentDateTimeProvider;
 import org.jspecify.annotations.NonNull;
@@ -19,6 +21,8 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -26,6 +30,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.times;
 
 @ExtendWith(MockitoExtension.class)
 class PgCacheStorageImplTest {
@@ -231,6 +236,74 @@ class PgCacheStorageImplTest {
 
         verify(statement).close();
         verify(connection).close();
+    }
+
+    @Test
+    void should_read_from_read_data_source_and_complete_future() throws Exception {
+        // GIVEN
+        var future = new CompletableFuture<CacheEntry>();
+        var entry = PgBatchReadEntry.builder()
+                                    .name(CACHE)
+                                    .key(42L)
+                                    .value(future)
+                                    .build();
+        var batch = PgBatchRead.builder().entries(List.of(entry)).build();
+
+        when(readDataSource.getConnection()).thenReturn(connection);
+        when(connection.prepareStatement(anyString())).thenReturn(preparedStatement);
+        when(timeProvider.now()).thenReturn(NOW);
+        when(preparedStatement.executeQuery()).thenReturn(resultSet);
+        when(resultSet.next()).thenReturn(true, false);
+        when(resultSet.getInt("p")).thenReturn(0);
+        when(resultSet.getBoolean("found")).thenReturn(true);
+        when(resultSet.getBytes("raw_key")).thenReturn(new byte[]{1});
+        when(resultSet.getBytes("value")).thenReturn(new byte[]{2});
+
+        // WHEN
+        store.processRead(batch);
+
+        // THEN
+        assertThat(future.isDone()).isTrue();
+        assertThat(future.get().normalizedKey()).containsExactly(1);
+        assertThat(future.get().value()).containsExactly(2);
+        verify(readDataSource).getConnection();
+        verify(connection).prepareStatement(anyString());
+        verify(timeProvider).now();
+        verify(preparedStatement).setInt(1, 0);
+        verify(preparedStatement).setString(2, CACHE);
+        verify(preparedStatement).setLong(3, 42L);
+        verify(preparedStatement).setTimestamp(4, Timestamp.valueOf(NOW));
+        verify(preparedStatement).executeQuery();
+        verify(resultSet, times(2)).next();
+        verify(resultSet).getInt("p");
+        verify(resultSet).getBoolean("found");
+        verify(resultSet).getBytes("raw_key");
+        verify(resultSet).getBytes("value");
+        verify(resultSet).close();
+        verify(preparedStatement).close();
+        verify(connection).close();
+    }
+
+    @Test
+    void should_complete_read_future_exceptionally_on_sql_exception() throws Exception {
+        // GIVEN
+        var future = new CompletableFuture<CacheEntry>();
+        var entry = PgBatchReadEntry.builder()
+                                    .name(CACHE)
+                                    .key(42L)
+                                    .value(future)
+                                    .build();
+        var batch = PgBatchRead.builder().entries(List.of(entry)).build();
+        var exception = new SQLException("read failed");
+
+        when(readDataSource.getConnection()).thenThrow(exception);
+
+        // WHEN + THEN
+        assertThatThrownBy(() -> store.processRead(batch))
+                .isInstanceOf(PgCacheStoreException.class)
+                .hasCause(exception);
+        assertThat(future.isCompletedExceptionally()).isTrue();
+        verify(readDataSource).getConnection();
     }
 
     private static @NonNull String getPartitionName() {

@@ -266,6 +266,7 @@ public class PgCacheImpl implements PgCache {
         PgBatchMetrics batchMetrics = PgBatchMetrics.builder()
                                                     .success(metrics::upsert)
                                                     .fail(metrics::fail)
+                                                    .collision(metrics::collision)
                                                     .build();
 
         PgBatchStoreEntry batchEntry = PgBatchStoreEntry.builder()

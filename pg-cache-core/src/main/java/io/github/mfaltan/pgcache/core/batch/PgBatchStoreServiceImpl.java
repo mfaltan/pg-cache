@@ -25,6 +25,7 @@ public class PgBatchStoreServiceImpl extends AbstractPgBatchService<PgBatchStore
         var batch = PgBatchStore.builder()
                                 .entries(entries)
                                 .build();
-        executorHolder.getStoreExecutor().execute(() -> store.processStore(batch));
+        executeBatch(executorHolder.getStoreExecutor(), () -> store.processStore(batch),
+                () -> entries.forEach(entry -> failBatchMetrics(entry, 1)));
     }
 }

@@ -63,6 +63,23 @@ class PgCacheMetricsImplTest {
         assertThat(created).isInstanceOf(PgCacheMetricsImpl.class);
     }
 
+    @Test
+    void ignores_non_positive_increment_counts() {
+        metrics.hit(0);
+        metrics.miss(0);
+        metrics.upsert(0);
+        metrics.collision(0);
+        metrics.clear(0);
+        metrics.fail(0);
+
+        assertThat(counter(PgCacheMetricsImpl.Event.HIT)).isZero();
+        assertThat(counter(PgCacheMetricsImpl.Event.MISS)).isZero();
+        assertThat(counter(PgCacheMetricsImpl.Event.UPSERT)).isZero();
+        assertThat(counter(PgCacheMetricsImpl.Event.COLLISION)).isZero();
+        assertThat(counter(PgCacheMetricsImpl.Event.CLEAR)).isZero();
+        assertThat(counter(PgCacheMetricsImpl.Event.FAIL)).isZero();
+    }
+
     private double counter(PgCacheMetricsImpl.Event event) {
         return counter(event, CACHE_NAME);
     }

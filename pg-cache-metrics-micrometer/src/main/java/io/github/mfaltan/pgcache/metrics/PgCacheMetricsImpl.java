@@ -45,32 +45,38 @@ public class PgCacheMetricsImpl implements PgCacheMetrics {
 
     @Override
     public void hit(int count) {
-        hitCounter.increment(count);
+        increment(hitCounter, count);
     }
 
     @Override
     public void miss(int count) {
-        missCounter.increment(count);
+        increment(missCounter, count);
     }
 
     @Override
     public void upsert(int count) {
-        upsertCounter.increment(count);
+        increment(upsertCounter, count);
     }
 
     @Override
     public void collision(int count) {
-        collisionCounter.increment(count);
+        increment(collisionCounter, count);
     }
 
     @Override
     public void clear(int count) {
-        clearCounter.increment(count);
+        increment(clearCounter, count);
     }
 
     @Override
     public void fail(int count) {
-        failureCounter.increment(count);
+        increment(failureCounter, count);
+    }
+
+    private static void increment(Counter counter, int count) {
+        if (count > 0) {
+            counter.increment(count);
+        }
     }
 
     private static Counter counter(MeterRegistry registry, String cacheName, Event event) {

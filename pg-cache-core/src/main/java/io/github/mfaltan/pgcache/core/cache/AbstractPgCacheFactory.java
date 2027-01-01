@@ -14,7 +14,6 @@ import io.github.mfaltan.pgcache.resilience.CacheResilience;
 import jakarta.annotation.Nonnull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.jspecify.annotations.NonNull;
 
 import static io.github.mfaltan.pgcache.core.cache.PgCacheNoOp.Type.PERMANENTLY;
 
@@ -83,14 +82,9 @@ public abstract class AbstractPgCacheFactory {
      * @param name cache name
      * @return {@code true} when the cache is disabled
      */
-    protected @Nonnull Boolean isCacheDisabled(@NonNull String name) {
-        return properties.getCaches()
-                         .entrySet()
-                         .stream()
-                         .filter(entry -> entry.getKey().equals(name))
-                         .map(entry -> entry.getValue().isDisabled())
-                         .findFirst()
-                         .orElse(false);
+    protected boolean isCacheDisabled(@Nonnull String name) {
+        var cacheProperties = properties.getCaches().get(name);
+        return cacheProperties != null && cacheProperties.isDisabled();
     }
 
     /**

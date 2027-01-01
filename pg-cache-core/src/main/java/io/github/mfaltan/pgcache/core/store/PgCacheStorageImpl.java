@@ -4,6 +4,7 @@ package io.github.mfaltan.pgcache.core.store;
 import io.github.mfaltan.pgcache.common.Constants;
 import io.github.mfaltan.pgcache.core.domain.CacheEntry;
 import io.github.mfaltan.pgcache.core.domain.PgBatchEvict;
+import io.github.mfaltan.pgcache.core.domain.PgBatchEvictEntry;
 import io.github.mfaltan.pgcache.core.domain.PgBatchMetricsHolder;
 import io.github.mfaltan.pgcache.core.domain.PgBatchRead;
 import io.github.mfaltan.pgcache.core.domain.PgBatchStore;
@@ -77,6 +78,9 @@ public class PgCacheStorageImpl implements PgCacheStorage {
     @Override
     public void processRead(PgBatchRead pgBatch) {
         var entries = pgBatch.entries();
+        if (entries.isEmpty()) {
+            return;
+        }
         var values = String.join(", ", Collections.nCopies(entries.size(), "(?, ?, ? )"));
         var sql = """
                 WITH input (p, name, key) AS (
@@ -94,7 +98,7 @@ public class PgCacheStorageImpl implements PgCacheStorage {
                 ORDER BY input.p
                 """.formatted(values, tableName);
 
-        try (Connection conn = writeDataSource.getConnection();
+        try (Connection conn = readDataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
             int parameter = 1;
@@ -129,12 +133,14 @@ public class PgCacheStorageImpl implements PgCacheStorage {
             }
         } catch (SQLException e) {
             throw new PgCacheStoreException("Failed to READ cache entries", e);
+        } catch (RuntimeException e) {
+            throw new PgCacheStoreException("Unexpected failure while reading cache entries", e);
         } finally {
             for (var entry : entries) {
                 var future = entry.value();
                 if (!future.isDone()) {
-                    //TODO
-                    future.completeExceptionally(new RuntimeException("Something went wrong"));
+                    future.completeExceptionally(
+                            new PgCacheStoreException("READ cache batch did not produce a result"));
                 }
             }
         }
@@ -179,7 +185,9 @@ public class PgCacheStorageImpl implements PgCacheStorage {
             try {
                 int i = 0;
                 for (PgBatchStoreEntry entry : entries) {
-                    if (res[i] > 0) {
+                    if (i >= res.length) {
+                        safeFailMetrics(entry, 1);
+                    } else if (res[i] > 0) {
                         safeSuccessMetrics(entry, res[i]);
                     } else if (res[i] == Statement.SUCCESS_NO_INFO) {
                         safeSuccessMetrics(entry, 1);
@@ -223,19 +231,22 @@ public class PgCacheStorageImpl implements PgCacheStorage {
                 ps.addBatch();
             }
             var res = ps.executeBatch();
-            if (res.length == entries.size()) {
-                for (int i = 0; i < entries.size(); i++) {
-                    if (res[i] > 0) {
-                        safeSuccessMetrics(entries.get(i), res[i]);
-                    } else if (res[i] == Statement.SUCCESS_NO_INFO) {
-                        safeSuccessMetrics(entries.get(i), 1);
-                    } else if (res[i] == Statement.EXECUTE_FAILED) {
-                        safeFailMetrics(entries.get(i), 1);
-                    }
+            for (int i = 0; i < entries.size(); i++) {
+                if (i >= res.length) {
+                    safeFailMetrics(entries.get(i), 1);
+                } else if (res[i] > 0) {
+                    safeSuccessMetrics(entries.get(i), res[i]);
+                } else if (res[i] == Statement.SUCCESS_NO_INFO) {
+                    safeSuccessMetrics(entries.get(i), 1);
+                } else if (res[i] == Statement.EXECUTE_FAILED) {
+                    safeFailMetrics(entries.get(i), 1);
                 }
             }
 
         } catch (SQLException e) {
+            for (PgBatchEvictEntry entry : pgBatch.entries()) {
+                safeFailMetrics(entry, 1);
+            }
             throw new PgCacheStoreException("Failed to EVICT cache entries", e);
         }
     }

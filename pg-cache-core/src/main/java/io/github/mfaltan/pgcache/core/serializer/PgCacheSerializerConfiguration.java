@@ -35,29 +35,28 @@ public class PgCacheSerializerConfiguration {
      *
      * @return a new serializer configuration builder
      */
-    public static PgCachSerializerConfigurationBuilder builder() {
-        return new PgCachSerializerConfigurationBuilder();
+    public static PgCacheSerializerConfigurationBuilder builder() {
+        return new PgCacheSerializerConfigurationBuilder();
     }
 
-
-    public static class PgCachSerializerConfigurationBuilder {
+    public static class PgCacheSerializerConfigurationBuilder {
         private final Map<String, PgCacheSerializerPair> serializerPairMap = new HashMap<>();
 
-        PgCachSerializerConfigurationBuilder() {
+        protected PgCacheSerializerConfigurationBuilder() {
         }
 
         /**
          * Registers serializers for a cache. The value serializer should retain the
          * concrete value type (including generic type information) it supports.
          *
-         * @param name cache name
-         * @param keySerializer serializer for cache keys
+         * @param name            cache name
+         * @param keySerializer   serializer for cache keys
          * @param valueSerializer serializer for cache values
          * @return this builder
          */
-        public PgCachSerializerConfigurationBuilder serializerConfiguration(String name,
-                                                                            PgCacheKeySerializer keySerializer,
-                                                                            PgCacheValueSerializer<?> valueSerializer) {
+        public PgCacheSerializerConfigurationBuilder serializerConfiguration(String name,
+                                                                             PgCacheKeySerializer keySerializer,
+                                                                             PgCacheValueSerializer<?> valueSerializer) {
             requireNonNull(name, "cache name must not be null");
             serializerPairMap.put(name, new PgCacheSerializerPair(keySerializer, valueSerializer));
             return this;
@@ -67,12 +66,12 @@ public class PgCacheSerializerConfiguration {
          * Registers only the value serializer for a cache. The default key serializer is
          * used for this cache.
          *
-         * @param name cache name
+         * @param name            cache name
          * @param valueSerializer serializer for cache values
          * @return this builder
          */
-        public PgCachSerializerConfigurationBuilder serializerConfiguration(String name,
-                                                                            PgCacheValueSerializer<?> valueSerializer) {
+        public PgCacheSerializerConfigurationBuilder serializerConfiguration(String name,
+                                                                             PgCacheValueSerializer<?> valueSerializer) {
             requireNonNull(name, "cache name must not be null");
             serializerPairMap.put(name, new PgCacheSerializerPair(null, valueSerializer));
             return this;

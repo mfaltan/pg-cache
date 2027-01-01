@@ -22,7 +22,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class PgPgCacheExecutorHolderImplTest {
+class PgCacheExecutorHolderImplTest {
 
     private static final int GET_THREADS = 1;
     private static final int STORE_THREADS = 2;

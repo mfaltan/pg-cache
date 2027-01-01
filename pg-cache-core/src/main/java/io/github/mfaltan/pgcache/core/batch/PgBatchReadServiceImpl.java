@@ -4,6 +4,7 @@ import io.github.mfaltan.pgcache.common.PgCacheProperties;
 import io.github.mfaltan.pgcache.core.domain.PgBatchRead;
 import io.github.mfaltan.pgcache.core.domain.PgBatchReadEntry;
 import io.github.mfaltan.pgcache.core.executor.PgCacheExecutorHolder;
+import io.github.mfaltan.pgcache.core.exception.PgCacheStoreException;
 import io.github.mfaltan.pgcache.core.store.PgCacheStorage;
 import lombok.extern.slf4j.Slf4j;
 
@@ -25,6 +26,11 @@ public class PgBatchReadServiceImpl extends AbstractPgBatchService<PgBatchReadEn
         var batch = PgBatchRead.builder()
                                .entries(entries)
                                .build();
-        executorHolder.getReadExecutor().execute(() -> store.processRead(batch));
+        executeBatch(executorHolder.getReadExecutor(), () -> store.processRead(batch), () -> entries.forEach(entry -> {
+            if (!entry.value().isDone()) {
+                entry.value().completeExceptionally(
+                        new PgCacheStoreException("READ cache batch was rejected"));
+            }
+        }));
     }
 }

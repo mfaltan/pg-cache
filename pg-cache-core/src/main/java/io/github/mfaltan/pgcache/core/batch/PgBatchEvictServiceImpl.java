@@ -25,6 +25,7 @@ public class PgBatchEvictServiceImpl extends AbstractPgBatchService<PgBatchEvict
         var batch = PgBatchEvict.builder()
                                 .entries(entries)
                                 .build();
-        executorHolder.getEvictExecutor().execute(() -> store.processEvict(batch));
+        executeBatch(executorHolder.getEvictExecutor(), () -> store.processEvict(batch),
+                () -> entries.forEach(entry -> failBatchMetrics(entry, 1)));
     }
 }
