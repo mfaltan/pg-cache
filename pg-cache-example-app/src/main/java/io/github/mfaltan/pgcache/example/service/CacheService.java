@@ -84,4 +84,12 @@ public class CacheService {
     public void evictCache(int age1, int age2) {
         log.info(MARKER, "[{}, {}] removed from cache3", age1, age2);
     }
+
+    /**
+     * Clears thw whole caches.
+     */
+    @CacheEvict(cacheManager = "pgCacheManager", value = {Constants.CACHE_1, Constants.CACHE_4}, allEntries = true)
+    public void clearCache() {
+        log.info(MARKER, "Cache1 (and Cache 4) cleared");
+    }
 }

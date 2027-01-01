@@ -21,7 +21,7 @@ public class PgCacheExecutorHolderImpl implements PgCacheExecutorHolder {
     private ThreadPoolTaskExecutor storeExecutor;
     private ThreadPoolTaskExecutor clearExecutor;
     private ThreadPoolTaskExecutor evictExecutor;
-
+    private ThreadPoolTaskExecutor evictExpiredExecutor;
     /**
      * Initializes the asynchronous executors.
      */
@@ -32,9 +32,11 @@ public class PgCacheExecutorHolderImpl implements PgCacheExecutorHolder {
         log.info(Constants.MARKER, "Initializing store executor, with {} threads", asyncProperties.getStoreThreads());
         storeExecutor = createExecutor(asyncProperties.getStoreThreads());
         log.info(Constants.MARKER, "Initializing clear executor with {} threads", asyncProperties.getClearThreads());
-        clearExecutor = createExecutor(asyncProperties.getClearThreads());
+        clearExecutor = createExecutor(asyncProperties.getClearThreads(), asyncProperties.getClearQueueSize());
         log.info(Constants.MARKER, "Initializing evict executor with {} threads", asyncProperties.getEvictThreads());
         evictExecutor = createExecutor(asyncProperties.getEvictThreads());
+        log.info(Constants.MARKER, "Initializing evict expired executor with {} threads", asyncProperties.getEvictExpiredThreads());
+        evictExpiredExecutor = createExecutor(asyncProperties.getEvictExpiredThreads(), asyncProperties.getEvictExpiredQueueSize());
     }
 
     /**
@@ -61,6 +63,11 @@ public class PgCacheExecutorHolderImpl implements PgCacheExecutorHolder {
         if (evictExecutor != null) {
             log.info(Constants.MARKER, "Shutting down evict executor");
             shutdownExecutor(evictExecutor);
+        }
+
+        if (evictExpiredExecutor != null) {
+            log.info(Constants.MARKER, "Shutting down evict executor");
+            shutdownExecutor(evictExpiredExecutor);
         }
     }
 
@@ -91,15 +98,27 @@ public class PgCacheExecutorHolderImpl implements PgCacheExecutorHolder {
      * {@inheritDoc}
      */
     @Override
+    public Executor getEvictExpiredExecutor() {
+        return evictExpiredExecutor;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
     public Executor getClearExecutor() {
         return clearExecutor;
     }
 
     private ThreadPoolTaskExecutor createExecutor(int threads) {
+       return createExecutor(threads, 0);
+    }
+
+    private ThreadPoolTaskExecutor createExecutor(int threads, int queueCapacity) {
         ThreadPoolTaskExecutor ex = new ThreadPoolTaskExecutor();
         ex.setCorePoolSize(1);
         ex.setMaxPoolSize(threads);
-        ex.setQueueCapacity(0);
+        ex.setQueueCapacity(queueCapacity);
         ex.setWaitForTasksToCompleteOnShutdown(true);
         ex.setAwaitTerminationSeconds(5);
         ex.setRejectedExecutionHandler((task, executor) -> {

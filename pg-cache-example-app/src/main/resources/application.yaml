@@ -28,6 +28,8 @@ pg-cache:
       ttl-seconds: 5
     cache2:
       disabled: true # switch to false to test
+    cache4:
+      ttl-seconds: 10
 
   async:
     storeThreads: 2
@@ -74,4 +76,6 @@ resilience4j:
         failureRateThreshold: 100
         waitDurationInOpenState: 60s
       pg-cache-cache2:
+        baseConfig: pg-cache
+      pg-cache-cache4:
         baseConfig: pg-cache

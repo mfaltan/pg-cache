@@ -42,4 +42,13 @@ public class Cache1Controller {
         log.info(Constants.MARKER, "Cache1 evict called for age [{}] and name [{}]", age, name);
         service.evictCache(age, name);
     }
+
+    /**
+     * Clears the whole cache.
+     */
+    @DeleteMapping("/clear")
+    public void clear() {
+        log.info(Constants.MARKER, "Cache1 (and cache4) clear called");
+        service.clearCache();
+    }
 }

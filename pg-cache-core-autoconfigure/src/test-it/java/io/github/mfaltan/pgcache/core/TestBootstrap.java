@@ -64,6 +64,11 @@ public class TestBootstrap {
             }
 
             @Override
+            public Executor getEvictExpiredExecutor() {
+                return Runnable::run;
+            }
+
+            @Override
             public Executor getClearExecutor() {
                 return Runnable::run;
             }

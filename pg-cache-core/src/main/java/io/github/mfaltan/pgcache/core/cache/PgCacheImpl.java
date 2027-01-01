@@ -1,6 +1,5 @@
 package io.github.mfaltan.pgcache.core.cache;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.hash.Hashing;
 import io.github.mfaltan.pgcache.common.Constants;
 import io.github.mfaltan.pgcache.common.PgCacheProperties;
@@ -198,7 +197,7 @@ public class PgCacheImpl implements PgCache {
      */
     @Override
     public void evictExpired(int limit) {
-        var executor = executorHolder.getStoreExecutor();
+        var executor = executorHolder.getEvictExpiredExecutor();
         log.debug(Constants.MARKER, "About to evict expired from cache [{}]", name);
         executeAsync(executor, "evict-expired", () -> resilience.execute(() -> trackFailure(() -> {
             int removedCount = store.evictExpired(limit, name);
@@ -245,15 +244,6 @@ public class PgCacheImpl implements PgCache {
         } else {
             return type.cast(deserializeValue(data.value()));
         }
-    }
-
-
-    //FIXME remove this main method, it's just for testing the hash function
-    public static void main(String[] args) throws Exception {
-        var b = new ObjectMapper().writeValueAsBytes("B");
-        System.err.println("hash: " + Hashing.murmur3_128()
-                                             .hashBytes(b)
-                                             .asLong());
     }
 
     /**
@@ -371,7 +361,6 @@ public class PgCacheImpl implements PgCache {
             return null;
         }
 
-        //CacheEntry data = store.get(longKey, name);
         if (data == null) {
             safelyRecordMetric(() -> metrics.miss(1));
             return null;

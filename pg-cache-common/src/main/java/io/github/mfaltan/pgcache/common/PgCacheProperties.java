@@ -89,9 +89,13 @@ public class PgCacheProperties {
         private int storeThreads = 2;
         private int clearThreads = 1;
         private int evictThreads = 1;
+        private int evictExpiredThreads = 1;
 
         private int readDrainSize = 20;
         private int storeDrainSize = 20;
         private int evictDrainSize = 20;
+
+        private int clearQueueSize = Integer.MAX_VALUE;
+        private int evictExpiredQueueSize = Integer.MAX_VALUE;
     }
 }

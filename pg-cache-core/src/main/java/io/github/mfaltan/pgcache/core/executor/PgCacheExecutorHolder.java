@@ -26,6 +26,13 @@ public interface PgCacheExecutorHolder {
     Executor getEvictExecutor();
 
     /**
+     * Returns the executor used for asynchronous cache evictions due to expirations.
+     *
+     * @return evict executor
+     */
+    Executor getEvictExpiredExecutor();
+
+    /**
      * Returns the executor used for asynchronous cache clears.
      *
      * @return clear executor
