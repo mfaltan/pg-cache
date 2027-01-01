@@ -231,8 +231,8 @@ The asynchronous settings live under `pg-cache.async`:
 | `read-drain-size` | `20` | Additional read entries drained into a batch |
 | `store-drain-size` | `20` | Additional store entries drained into a batch |
 | `evict-drain-size` | `20` | Additional eviction entries drained into a batch |
-| `clear-queue-size` | `2147483647` | Clear executor queue capacity |
-| `evict-expired-queue-size` | `2147483647` | Expired-entry executor queue capacity |
+| `clear-queue-size` | `100` | Clear executor queue capacity |
+| `evict-expired-queue-size` | `10` | Expired-entry executor queue capacity |
 
 Each batch worker first takes one entry, then drains up to the configured
 `*-drain-size` more entries. Read, store, and eviction batches use separate
