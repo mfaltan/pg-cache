@@ -33,6 +33,7 @@ import org.springframework.cache.Cache;
 import org.springframework.cache.Cache.ValueWrapper;
 import org.springframework.core.task.TaskRejectedException;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
@@ -43,6 +44,7 @@ import java.util.function.Supplier;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doAnswer;
@@ -110,7 +112,9 @@ class PgCacheImplTest {
     void init() {
         when(properties.getCaches()).thenReturn(Map.of(CACHE_NAME, cacheProperties));
         when(cacheProperties.getTtlSeconds()).thenReturn(null);
+        when(cacheProperties.getGetTimeoutMs()).thenReturn(null);
         when(properties.getDefaultTtlSeconds()).thenReturn(TTL_SECONDS);
+        when(properties.getDefaultGetTimeoutMs()).thenReturn(1000);
         when(properties.getAsyncGetTimeout()).thenReturn(ASYNC_GET_TIMEOUT);
         when(properties.getAsyncGetWithLoaderTimeout()).thenReturn(ASYNC_GET_LOADER_TIMEOUT);
 
@@ -415,6 +419,54 @@ class PgCacheImplTest {
             //THEN return null wrapper, because nothing was cached
             assertThat(actual).isNull();
             verify(metrics).miss(1);
+        }
+    }
+
+    @Test
+    void should_default_get_timeout_to_1000_milliseconds() {
+        assertThat(new PgCacheProperties().getDefaultGetTimeoutMs()).isEqualTo(1000);
+        assertThat(new CacheProperties().getGetTimeoutMs()).isNull();
+    }
+
+    @Test
+    void should_use_per_cache_get_timeout_in_milliseconds() {
+        // GIVEN
+        when(cacheProperties.getGetTimeoutMs()).thenReturn(1);
+        cache = new PgCacheImpl(CACHE_NAME, batchService, store, executorHolder, cacheResilience, metrics, keySerializer, valueSerializer, properties);
+        when(keySerializer.serializeKey(rawKey)).thenReturn(KEY_BYTES);
+
+        // WHEN
+        try (MockedStatic<Hashing> hashing = mockStatic(Hashing.class)) {
+            hashing.when(Hashing::murmur3_128).thenReturn(hashFunction);
+            when(hashFunction.hashBytes(KEY_BYTES)).thenReturn(hashCode);
+            when(hashCode.asLong()).thenReturn(KEY_LONG);
+
+            assertTimeout(Duration.ofMillis(500), () -> assertThat(cache.getInternal(rawKey)).isNull());
+
+            // THEN
+            verify(batchService).add(any(PgBatchReadEntry.class));
+            verify(metrics).fail(1);
+        }
+    }
+
+    @Test
+    void should_use_global_get_timeout_when_cache_timeout_is_not_set() {
+        // GIVEN
+        when(properties.getDefaultGetTimeoutMs()).thenReturn(1);
+        cache = new PgCacheImpl(CACHE_NAME, batchService, store, executorHolder, cacheResilience, metrics, keySerializer, valueSerializer, properties);
+        when(keySerializer.serializeKey(rawKey)).thenReturn(KEY_BYTES);
+
+        // WHEN
+        try (MockedStatic<Hashing> hashing = mockStatic(Hashing.class)) {
+            hashing.when(Hashing::murmur3_128).thenReturn(hashFunction);
+            when(hashFunction.hashBytes(KEY_BYTES)).thenReturn(hashCode);
+            when(hashCode.asLong()).thenReturn(KEY_LONG);
+
+            assertTimeout(Duration.ofMillis(500), () -> assertThat(cache.getInternal(rawKey)).isNull());
+
+            // THEN
+            verify(batchService).add(any(PgBatchReadEntry.class));
+            verify(metrics).fail(1);
         }
     }
 

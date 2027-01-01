@@ -26,6 +26,11 @@ public class PgCacheProperties {
     private int defaultTtlSeconds = 30 * 60;
 
     /**
+     * Default timeout for synchronous cache reads, in milliseconds.
+     */
+    private int defaultGetTimeoutMs = 1000;
+
+    /**
      * Async get timeout in seconds
      */
     private int asyncGetTimeout = 5;
@@ -58,7 +63,7 @@ public class PgCacheProperties {
     private final DataSourceProperties adminDatasource = new DataSourceProperties();
 
     /**
-     * Per-cache TTL and disabled-state configuration.
+     * Per-cache TTL, synchronous read timeout, and disabled-state configuration.
      */
     @Getter
     @Setter
@@ -72,6 +77,11 @@ public class PgCacheProperties {
          * TTL in seconds (optional, falls back to default)
          */
         private Integer ttlSeconds;
+        /**
+         * Maximum time a synchronous cache read waits for the batched database result, in milliseconds.
+         * Optional; falls back to the global default when unset.
+         */
+        private Integer getTimeoutMs;
     }
 
     /**
